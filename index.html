@@ -1,6 +1,6 @@
 <!doctype html><html lang='de'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name='theme-color' content='#000000'><meta name='apple-mobile-web-app-capable' content='yes'><meta name='apple-mobile-web-app-status-bar-style' content='black'><link rel='manifest' href='manifest.webmanifest'><title>Bumblebee Lab</title>
 <style>
-:root{--a:#ffb000;--g:#6bff9e;--r:#ff6b5a;--d:#8a8a80;--t:#e8e6dc;--bg:#070705;--card:#12120e;--border:#26241a;--m:ui-monospace,"SF Mono",Menlo,monospace}
+:root{--a:#ffb000;--g:#6bff9e;--r:#ff6b5a;--c:#5fd7ff;--d:#8a8a80;--t:#e8e6dc;--bg:#070705;--card:#12120e;--border:#26241a;--m:ui-monospace,"SF Mono",Menlo,monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:var(--t);font:14px/1.45 var(--m)}
@@ -12,12 +12,15 @@ body{display:flex;flex-direction:column;height:100dvh}
 .u{color:var(--a);font-weight:600}.u::before{content:'› '}.a::before{content:'⬢ ';color:var(--a)}
 .s{color:var(--d);font-size:12px}.e{color:var(--r)}.o{color:var(--g)}
 .action-box{background:var(--card);border:1px solid var(--border);border-left:3px solid var(--a);padding:8px 10px;border-radius:4px;margin:8px 0;font-size:13px}
-.action-title{color:var(--a);font-weight:600;margin-bottom:4px}
+.action-title{color:var(--a);font-weight:600;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center}
 pre{background:#0c0c08;border:1px solid var(--border);border-radius:6px;padding:8px;overflow:auto;margin:6px 0;white-space:pre}
+.code-header{display:flex;justify-content:space-between;align-items:center;background:#181812;padding:4px 8px;border:1px solid var(--border);border-bottom:0;border-radius:6px 6px 0 0;font-size:11px;color:var(--a)}
+.code-header+pre{margin-top:0;border-radius:0 0 6px 6px}
 button{font:600 12px var(--m);color:var(--a);background:var(--card);border:1px solid #4a3c10;border-radius:6px;padding:7px 10px;margin:2px 4px 2px 0;white-space:nowrap;touch-action:manipulation}
 button:active{background:var(--a);color:#000}
 button.primary{background:var(--a);color:#000;border-color:var(--a)}
 button.danger{border-color:#6e2020;color:var(--r)}
+button.mini{padding:3px 6px;font-size:11px;margin:0}
 #keys{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;border-top:1px solid var(--border)}
 #f{display:flex;align-items:flex-end;gap:8px;padding:6px 12px calc(env(safe-area-inset-bottom) + 8px);border-top:1px solid var(--border)}
 #pr{color:var(--a);padding-bottom:6px}
@@ -43,26 +46,38 @@ label{color:var(--d);font-size:12px;display:block;margin-top:6px}
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
 const $=s=>document.querySelector(s),NL=String.fromCharCode(10),FENCE='`'.repeat(3);
 const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
+
+const MIME_MAP={
+ py:'text/x-python',js:'text/javascript',ts:'text/typescript',tsx:'text/typescript-jsx',jsx:'text/javascript-jsx',
+ html:'text/html',css:'text/css',json:'application/json',md:'text/markdown',txt:'text/plain',
+ swift:'text/x-swift',c:'text/x-c',cpp:'text/x-c++',h:'text/x-c',hpp:'text/x-c++',
+ sh:'application/x-sh',bash:'application/x-sh',rs:'text/rust',go:'text/x-go',java:'text/x-java-source',
+ kt:'text/x-kotlin',sql:'application/sql',yaml:'application/x-yaml',yml:'application/x-yaml',xml:'application/xml'
+};
+const EXT_ALIAS={
+ python:'py',py:'py',javascript:'js',js:'js',typescript:'ts',ts:'ts',tsx:'tsx',jsx:'jsx',
+ html:'html',htm:'html',css:'css',json:'json',markdown:'md',md:'md',text:'txt',txt:'txt',
+ swift:'swift',c:'c',cpp:'cpp','c++':'cpp',h:'h',hpp:'hpp',bash:'sh',sh:'sh',shell:'sh',
+ rust:'rs',rs:'rs',go:'go',golang:'go',java:'java',kotlin:'kt',kt:'kt',sql:'sql',yaml:'yaml',yml:'yml',xml:'xml'
+};
+
 const PRESET_MODELS=[
  {id:'qwen-coder-0.5b',n:'Qwen 2.5 Coder 0.5B Instruct',desc:'Code-Spezialist, leicht & rasant, kein Absturzrisiko',mb:398,u:'https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-0.5B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
  {id:'qwen-coder-1.5b',n:'Qwen 2.5 Coder 1.5B Instruct',desc:'Starker Coding-Allrounder für Python/JS/Swift (Empfehlung)',mb:986,u:'https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
  {id:'smollm2-1.7b',n:'SmolLM2 1.7B Instruct',desc:'Hervorragende Logik & Argumentation',mb:1060,u:'https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
  {id:'llama32-1b',n:'Llama 3.2 1B Instruct',desc:'Offizielles Meta-Modell',mb:808,u:'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf',tpl:'llama3'}
 ];
-const S=Object.assign({curUrl:PRESET_MODELS[0].u,curName:PRESET_MODELS[0].n,curTpl:'chatml',ctx:2048,maxTok:350,temp:0.2,autoExec:true,sys:'Du bist Bumblebee, ein autonomer lokaler KI-Entwickler auf einem iPhone. Du hast vollen Zugriff auf den virtuellen Workspace. Antworte auf Deutsch.'},LS('bb_v2',{}));
+const S=Object.assign({curUrl:PRESET_MODELS[0].u,curName:PRESET_MODELS[0].n,curTpl:'chatml',ctx:2048,maxTok:350,temp:0.2,autoExec:true,sys:'Du bist Bumblebee, ein autonomer lokaler KI-Entwickler auf einem iPhone. Du programmierst in allen gaengigen Sprachen (Python, JS, TS, HTML, Swift, Rust etc.). Antworte auf Deutsch.'},LS('bb_v2',{}));
 const SYS_PROMPT_TOOLS=`
-Du hast volle Autonomie, um Dateien im Arbeitsbereich zu verwalten und Notizen zu fuehren.
-Schreibe Code und Befehle in speziellen Bloecken:
-- Neue/aktualisierte Datei anlegen:
-@@datei DATEINAME
-... Code / Dateiinhalt ...
+Du hast volle Faehigkeit, jede beliebige Datei im Arbeitsbereich anzulegen (.py, .js, .ts, .swift, .html, .json, .sh, etc.).
+Verwende dafuer stets diesen Block:
+@@datei DATEI.ENDUNG
+... vollstaendiger Code ...
 @@ende
-- Aus dem Gedaechtnis dauerhaft merken:
+Fuer dauerhafte Notizen:
 @@merken FAKT
-- Datei loeschen:
-@@loeschen DATEINAME
-
-Nutze diese Bloecke immer dann, wenn der Nutzer dich bittet, ein Skript zu schreiben, eine Datei zu erstellen, ein Refactoring durchzufuehren oder Erinnerungen zu speichern.`;
+Fuer das Loeschen von Dateien:
+@@loeschen DATEI.ENDUNG`;
 
 const db=new Promise((ok,no)=>{const r=indexedDB.open('bb_lab',2);r.onupgradeneeded=()=>{r.result.createObjectStore('files',{keyPath:'path'});r.result.createObjectStore('kv');r.result.createObjectStore('custom_models',{keyPath:'u'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(st,mode,fn)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction(st,mode),r=fn(t.objectStore(st));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
@@ -77,6 +92,17 @@ const el=(tag,txt,cls)=>{const d=document.createElement(tag);if(txt)d.textConten
 function add(cls,text){const d=el('div',text,'m '+cls);$('#log').appendChild(d);$('#log').scrollTop=1e9;return d}
 function panel(t,nodes){$('#pt').textContent=t;const b=$('#pb');b.textContent='';nodes.forEach(n=>b.appendChild(n));$('#pn').hidden=false}
 $('#px').onclick=()=>{$('#pn').hidden=true;status()};
+
+function downloadFile(name,content){
+ const ext=(name.split('.').pop()||'txt').toLowerCase();
+ const mime=MIME_MAP[ext]||'application/octet-stream';
+ const blob=new Blob([content],{type:mime+';charset=utf-8'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ a.href=url;a.download=name;
+ document.body.appendChild(a);a.click();
+ setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},300);
+}
 
 async function getWllamaCore(){
  const mod=await import(CDN+'index.js');
@@ -117,9 +143,9 @@ async function tk(t){if(TC.has(t))return TC.get(t);const n=(await W.tokenize(t))
 async function buildWorkspaceContext(){
  const files=await F.list();
  if(!files.length)return'';
- let out=NL+'Vorhandene Dateien im Arbeitsbereich:'+NL;
+ let out=NL+'Dateien im aktuellen Arbeitsbereich:'+NL;
  for(const f of files.slice(-8)){
-  out+=`--- ${f.path} ---${NL}${f.content.slice(0,600)}${f.content.length>600?'\n[... rest gekuerzt]':''}${NL}`;
+  out+=`--- ${f.path} ---${NL}${f.content.slice(0,600)}${f.content.length>600?'\n[... gekuerzt]':''}${NL}`;
  }
  return out;
 }
@@ -152,15 +178,14 @@ async function parseAndExecuteActions(box,text){
    if(l.trim()==='@@ende'){
     const content=curFile.body.join(NL);
     const p=curFile.name;
-    if(S.autoExec){
-     await F.put(p,content);
-     const ab=el('div',null,'action-box');
-     ab.appendChild(el('div','⚡ Automatisch gespeichert: '+p,'action-title o'));
-     ab.appendChild(el('div',content.slice(0,100)+(content.length>100?'...':''),'s'));
-     box.appendChild(ab);
-    }else{
-     box.appendChild(btn('DATEI SPEICHERN: '+p,async()=>{await F.put(p,content);add('o','✓ gespeichert: '+p);status()}));
-    }
+    await F.put(p,content);
+    const ab=el('div',null,'action-box');
+    const th=el('div',null,'action-title');
+    th.appendChild(el('span','⚡ Datei erzeugt: '+p,'o'));
+    th.appendChild(btn('DOWNLOAD '+p,()=>downloadFile(p,content),'mini primary'));
+    ab.appendChild(th);
+    ab.appendChild(el('div',content.slice(0,120)+(content.length>120?'...':''),'s'));
+    box.appendChild(ab);
     curFile=null;
    }else curFile.body.push(l);
   }else if(l.startsWith('@@datei ')){
@@ -186,12 +211,24 @@ function render(box,text){
  text.split(FENCE).forEach((p,i)=>{
   if(i%2===0){if(p)box.appendChild(document.createTextNode(p))}
   else{
-   const nl=p.indexOf(NL),lang=nl<0?'':p.slice(0,nl).trim(),code=nl<0?p:p.slice(nl+1);
+   const nl=p.indexOf(NL);
+   const rawLang=nl<0?'':p.slice(0,nl).trim().toLowerCase();
+   const code=nl<0?p:p.slice(nl+1);
+   const ext=EXT_ALIAS[rawLang]||rawLang||'txt';
+   const defName='script.'+ext;
+
+   const ch=el('div',null,'code-header');
+   ch.appendChild(el('span',(rawLang||ext).toUpperCase()+' CODE'));
+   const acts=el('div');
+   acts.appendChild(btn('DOWNLOAD',()=>downloadFile(defName,code),'mini primary'));
+   acts.appendChild(btn('SPEICHERN',async()=>{
+    const name=prompt('Dateiname für den Arbeitsbereich:',defName);
+    if(name){await F.put(name.trim(),code);add('o','✓ Im Workspace abgelegt: '+name.trim());status()}
+   },'mini'));
+   ch.appendChild(acts);
+
+   box.appendChild(ch);
    box.appendChild(el('pre',code));
-   box.appendChild(btn('SPEICHERN',async()=>{
-    const name=prompt('Dateiname:','script.'+(lang||'py'));
-    if(name){await F.put(name.trim(),code);add('o','✓ gespeichert: '+name.trim());status()}
-   }));
   }
  });
 }
@@ -276,7 +313,7 @@ async function renderModelsHub(){
 
  const addBox=el('div',null,'card');
  addBox.appendChild(el('h4','Neues GGUF-Modell herunterladen'));
- const inName=el('input');inName.placeholder='Modell-Name (z.B. DeepSeek-R1 1.5B)';
+ const inName=el('input');inName.placeholder='Modell-Name (z.B. DeepSeek-Coder 1.3B)';
  const inUrl=el('input');inUrl.placeholder='Direkte Hugging Face GGUF-Download-URL';
  const inTpl=el('select');
  inTpl.appendChild(el('option','ChatML (Qwen, SmolLM2, DeepSeek)','chatml'));
@@ -295,7 +332,7 @@ async function renderModelsHub(){
  },'primary'));
  w.appendChild(addBox);
 
- w.appendChild(el('div','Verfügbare Modelle (Lokal / Download):','s'));
+ w.appendChild(el('div','Verfügbare Modelle:','s'));
  for(const m of all){
   const card=el('div',null,'card '+(m.u===S.curUrl?'active':''));
   const h=el('h4');
@@ -339,17 +376,18 @@ async function renderFiles(){
  if(!l.length)w.appendChild(el('div','Arbeitsbereich ist leer. Das Modell kann selbststaendig Dateien via @@datei ... @@ende anlegen.','s'));
  l.forEach(f=>{
   const r=el('div',null,'card');
-  r.appendChild(el('h4',f.path));
+  const ext=f.path.split('.').pop().toUpperCase();
+  r.appendChild(el('h4',`${f.path} [${ext}]`));
   r.appendChild(el('p',`${f.content.length} Zeichen · Zuletzt aktualisiert: ${new Date(f.t).toLocaleTimeString()}`));
   const acts=el('div');
+  acts.appendChild(btn('DOWNLOAD',()=>downloadFile(f.path,f.content),'primary'));
   acts.appendChild(btn('BEARBEITEN',()=>editFile(f.path)));
-  acts.appendChild(btn('IN DEN CHAT',()=>{$('#in').value+=`Aktuelle Datei ${f.path}:${NL}${FENCE}${NL}${f.content}${NL}${FENCE}${NL}`;$('#pn').hidden=true}));
-  acts.appendChild(btn('EXPORT',()=>dl(f)));
+  acts.appendChild(btn('IN DEN CHAT',()=>{$('#in').value+=`Datei ${f.path}:${NL}${FENCE}${NL}${f.content}${NL}${FENCE}${NL}`;$('#pn').hidden=true}));
   acts.appendChild(btn('LÖSCHEN',async()=>{if(confirm('Wirklich löschen?')){await F.del(f.path);renderFiles()}},'danger'));
   r.appendChild(acts);w.appendChild(r);
  });
  const up=el('input');up.type='file';up.multiple=true;up.onchange=async()=>{for(const x of up.files)await F.put(x.name,await x.text());renderFiles()};
- w.appendChild(btn('+ DATEI ERSTELLEN',()=>editFile('neue_datei.py')));
+ w.appendChild(btn('+ DATEI ERSTELLEN',()=>editFile('app.py')));
  w.appendChild(labelEl('Dateien hochladen:',up));
  panel('Arbeitsbereich / Dateien',[w]);
 }
@@ -358,12 +396,13 @@ async function editFile(path){
  const f=(await F.get(path))||{content:''};
  const ta=el('textarea',f.content,'big');const w=el('div');
  w.appendChild(el('h4',path));w.appendChild(ta);
- w.appendChild(btn('SPEICHERN',async()=>{await F.put(path,ta.value);renderFiles()},'primary'));
- w.appendChild(btn('ZURÜCK',renderFiles));
+ const acts=el('div');
+ acts.appendChild(btn('SPEICHERN',async()=>{await F.put(path,ta.value);renderFiles()},'primary'));
+ acts.appendChild(btn('DIREKT HERUNTERLADEN',()=>downloadFile(path,ta.value)));
+ acts.appendChild(btn('ZURÜCK',renderFiles));
+ w.appendChild(acts);
  panel('Datei bearbeiten',[w]);
 }
-
-function dl(f){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f.content],{type:'text/plain'}));a.download=f.path.split('/').pop();document.body.appendChild(a);a.click();a.remove()}
 
 async function renderMemory(){
  const ta=el('textarea',(await K.get('memory'))||'','big');const w=el('div');
@@ -378,20 +417,14 @@ function renderSettings(){
  const sc=el('select');[1024,1536,2048,3072,4096].forEach(n=>{const o=el('option',n+' Tokens');o.value=n;sc.appendChild(o)});sc.value=S.ctx;
  const inTok=el('input');inTok.type='text';inTok.value=S.maxTok;
  const inTemp=el('input');inTemp.type='text';inTemp.value=S.temp;
- const inAuto=el('select');
- inAuto.appendChild(el('option','Aktiv (Modell darf Dateien direkt schreiben)','1'));
- inAuto.appendChild(el('option','Manuell (Nutzer muss jeden Klick bestätigen)','0'));
- inAuto.value=S.autoExec?'1':'0';
  const sy=el('textarea',S.sys,'big');sy.style.height='18vh';
 
  w.appendChild(labelEl('Kontextfenster (iPhone RAM optimiert):',sc));
  w.appendChild(labelEl('Max Tokens Antwort:',inTok));
  w.appendChild(labelEl('Temperatur (0.1 - 0.7):',inTemp));
- w.appendChild(labelEl('Autonome Datei-Aktionen:',inAuto));
  w.appendChild(labelEl('System-Prompt:',sy));
  w.appendChild(btn('SPEICHERN & NEU LADEN',()=>{
-  S.ctx=+sc.value;S.maxTok=+inTok.value||350;S.temp=+inTemp.value||0.2;
-  S.autoExec=inAuto.value==='1';S.sys=sy.value;
+  S.ctx=+sc.value;S.maxTok=+inTok.value||350;S.temp=+inTemp.value||0.2;S.sys=sy.value;
   localStorage.setItem('bb_v2',JSON.stringify(S));
   location.reload();
  },'primary'));
@@ -420,12 +453,12 @@ $('#f').onsubmit=e=>{e.preventDefault();if(busy){abort&&abort.abort();return}con
 $('#in').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,160)+'px'});
 
 (async()=>{
- add('a','BUMBLEBEE LAB · Autonome Coding-KI auf deinem iPhone 13 Pro.');
+ add('a','BUMBLEBEE LAB · Universal Coding-Workspace (Python, JS, TS, Swift, Rust etc.).');
  hist=(await K.get('chat'))||[];
  hist.forEach(m=>{if(m.role==='user')add('u',m.content);else{const b=add('a','');render(b,m.content)}});
  status();
  const prevM=PRESET_MODELS.find(x=>x.u===S.curUrl)||{n:S.curName,u:S.curUrl,tpl:S.curTpl};
- add('s',`Voreingestelltes Modell: ${prevM.n}. Tippe auf MODELLE zum Wechseln/Starten.`);
+ add('s',`Aktuelles Modell: ${prevM.n}. Tippe auf MODELLE zum Wechseln/Laden.`);
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script></body></html>
