@@ -1,6 +1,6 @@
 <!doctype html><html lang='de'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name='theme-color' content='#000000'><meta name='apple-mobile-web-app-capable' content='yes'><meta name='apple-mobile-web-app-status-bar-style' content='black'><link rel='manifest' href='manifest.webmanifest'><title>Bumblebee Lab</title>
 <style>
-:root{--a:#ffb000;--g:#6bff9e;--r:#ff6b5a;--c:#5fd7ff;--d:#8a8a80;--t:#e8e6dc;--bg:#070705;--card:#12120e;--border:#26241a;--m:ui-monospace,"SF Mono",Menlo,monospace}
+:root{--a:#ffb000;--g:#6bff9e;--r:#ff6b5a;--c:#5fd7ff;--p:#c084fc;--d:#8a8a80;--t:#e8e6dc;--bg:#070705;--card:#12120e;--border:#26241a;--m:ui-monospace,"SF Mono",Menlo,monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:var(--t);font:14px/1.45 var(--m)}
@@ -11,6 +11,8 @@ body{display:flex;flex-direction:column;height:100dvh}
 .m{white-space:pre-wrap;word-break:break-word;margin:6px 0}
 .u{color:var(--a);font-weight:600}.u::before{content:'› '}.a::before{content:'⬢ ';color:var(--a)}
 .s{color:var(--d);font-size:12px}.e{color:var(--r)}.o{color:var(--g)}
+.think-box{background:#111018;border:1px solid #2d2640;border-left:3px solid var(--p);padding:8px 10px;border-radius:4px;margin:6px 0;font-size:12px;color:#d1c4e9}
+.think-box summary{color:var(--p);font-weight:600;cursor:pointer;outline:none;user-select:none;margin-bottom:4px}
 .action-box{background:var(--card);border:1px solid var(--border);border-left:3px solid var(--a);padding:8px 10px;border-radius:4px;margin:8px 0;font-size:13px}
 .action-title{color:var(--a);font-weight:600;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center}
 pre{background:#0c0c08;border:1px solid var(--border);border-radius:6px;padding:8px;overflow:auto;margin:6px 0;white-space:pre}
@@ -21,7 +23,7 @@ button:active{background:var(--a);color:#000}
 button.primary{background:var(--a);color:#000;border-color:var(--a)}
 button.danger{border-color:#6e2020;color:var(--r)}
 button.mini{padding:3px 6px;font-size:11px;margin:0}
-#keys{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;border-top:1px solid var(--border)}
+#keys{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;border-top:1px solid var(--border);align-items:center}
 #f{display:flex;align-items:flex-end;gap:8px;padding:6px 12px calc(env(safe-area-inset-bottom) + 8px);border-top:1px solid var(--border)}
 #pr{color:var(--a);padding-bottom:6px}
 #in{flex:1;background:transparent;border:0;outline:0;resize:none;color:#fff;font:inherit;font-size:16px;max-height:30vh;caret-color:var(--a)}
@@ -33,13 +35,14 @@ button.mini{padding:3px 6px;font-size:11px;margin:0}
 .card h4{margin:0 0 4px;color:#fff;font-size:14px;display:flex;justify-content:space-between}
 .card p{margin:0 0 8px;color:var(--d);font-size:12px}
 .badge{padding:2px 6px;border-radius:4px;font-size:10px;background:#201e13;color:var(--a)}
+.badge-reason{background:#231a30;color:var(--p)}
 textarea.big,input[type=text],select{width:100%;background:#0c0c08;color:#fff;border:1px solid var(--border);border-radius:6px;padding:8px;font:inherit;font-size:15px;margin:4px 0 10px}
 textarea.big{height:40vh}
 label{color:var(--d);font-size:12px;display:block;margin-top:6px}
 </style></head><body>
 <div id='top'><span id='st'></span><span id='st2'></span></div><div id='bar'><i></i></div>
 <div id='log'></div>
-<div id='keys'><button id='km' class='primary'>MODELLE</button><button id='kd'>DATEIEN</button><button id='kmem'>GEDÄCHTNIS</button><button id='kc'>KOMPRIMIEREN</button><button id='kn'>NEU</button><button id='ke'>EINSTELLUNGEN</button></div>
+<div id='keys'><button id='km' class='primary'>MODELLE</button><button id='kr' hidden>🧠 DENKEN</button><button id='kd'>DATEIEN</button><button id='kmem'>GEDÄCHTNIS</button><button id='kc'>KOMPRIMIEREN</button><button id='kn'>NEU</button><button id='ke'>EINSTELLUNGEN</button></div>
 <form id='f'><span id='pr'>›</span><textarea id='in' rows='1' placeholder='Nachricht / Befehl an das Modell...' autocapitalize='off' spellcheck='false'></textarea><button id='go'>⏎</button></form>
 <div id='pn' hidden><div id='ph'><b id='pt'></b><button id='px'>SCHLIESSEN</button></div><div id='pb'></div></div>
 <script type='module'>
@@ -63,11 +66,12 @@ const EXT_ALIAS={
 
 const PRESET_MODELS=[
  {id:'qwen-coder-0.5b',n:'Qwen 2.5 Coder 0.5B Instruct',desc:'Code-Spezialist, leicht & rasant, kein Absturzrisiko',mb:398,u:'https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-0.5B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
+ {id:'deepseek-r1-1.5b',n:'DeepSeek R1 Distill Qwen 1.5B (Reasoning)',desc:'Dediziertes Denk-Modell mit <think>-Kette',mb:1120,u:'https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/resolve/main/DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf',tpl:'chatml'},
  {id:'qwen-coder-1.5b',n:'Qwen 2.5 Coder 1.5B Instruct',desc:'Starker Coding-Allrounder für Python/JS/Swift (Empfehlung)',mb:986,u:'https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
  {id:'smollm2-1.7b',n:'SmolLM2 1.7B Instruct',desc:'Hervorragende Logik & Argumentation',mb:1060,u:'https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
  {id:'llama32-1b',n:'Llama 3.2 1B Instruct',desc:'Offizielles Meta-Modell',mb:808,u:'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf',tpl:'llama3'}
 ];
-const S=Object.assign({curUrl:PRESET_MODELS[0].u,curName:PRESET_MODELS[0].n,curTpl:'chatml',ctx:2048,maxTok:350,temp:0.2,autoExec:true,sys:'Du bist Bumblebee, ein autonomer lokaler KI-Entwickler auf einem iPhone. Du programmierst in allen gaengigen Sprachen (Python, JS, TS, HTML, Swift, Rust etc.). Antworte auf Deutsch.'},LS('bb_v2',{}));
+const S=Object.assign({curUrl:PRESET_MODELS[0].u,curName:PRESET_MODELS[0].n,curTpl:'chatml',ctx:2048,maxTok:450,temp:0.2,reasoningEffort:'default',sys:'Du bist Bumblebee, ein autonomer lokaler KI-Entwickler auf einem iPhone. Antworte auf Deutsch.'},LS('bb_v3',{}));
 const SYS_PROMPT_TOOLS=`
 Du hast volle Faehigkeit, jede beliebige Datei im Arbeitsbereich anzulegen (.py, .js, .ts, .swift, .html, .json, .sh, etc.).
 Verwende dafuer stets diesen Block:
@@ -79,14 +83,27 @@ Fuer dauerhafte Notizen:
 Fuer das Loeschen von Dateien:
 @@loeschen DATEI.ENDUNG`;
 
-const db=new Promise((ok,no)=>{const r=indexedDB.open('bb_lab',2);r.onupgradeneeded=()=>{r.result.createObjectStore('files',{keyPath:'path'});r.result.createObjectStore('kv');r.result.createObjectStore('custom_models',{keyPath:'u'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const db=new Promise((ok,no)=>{const r=indexedDB.open('bb_lab_v3',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files',{keyPath:'path'});r.result.createObjectStore('kv');r.result.createObjectStore('custom_models',{keyPath:'u'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(st,mode,fn)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction(st,mode),r=fn(t.objectStore(st));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
 const F={list:()=>tx('files','readonly',s=>s.getAll()),get:p=>tx('files','readonly',s=>s.get(p)),put:(p,c)=>tx('files','readwrite',s=>s.put({path:p,content:c,t:Date.now()})),del:p=>tx('files','readwrite',s=>s.delete(p))};
 const K={get:k=>tx('kv','readonly',s=>s.get(k)),set:(k,v)=>tx('kv','readwrite',s=>s.put(v,k))};
 const MStore={list:()=>tx('custom_models','readonly',s=>s.getAll()),put:m=>tx('custom_models','readwrite',s=>s.put(m)),del:u=>tx('custom_models','readwrite',s=>s.delete(u))};
 
 let W=null,MM=null,ready=false,busy=false,abort=null,hist=[],used=0,loadPct=0;const TC=new Map();
-async function status(){let q='';try{const e=await navigator.storage.estimate();q=' · '+Math.round(e.usage/1048576)+' MB belegt'}catch(x){}const n=((await F.list())||[]).length;$('#st').textContent='⬢ '+S.curName.split(' ')[0]+(ready?' ●':loadPct?' '+loadPct+'%':' ○');$('#st2').textContent='ctx '+used+'/'+S.ctx+' · '+n+' Dateien'+q;$('#bar i').style.width=Math.min(100,used/S.ctx*100)+'%'}
+let modelCapabilities={hasThinking:false,hasEffortLevels:false,nativeTemplate:'',effortLevels:[]};
+
+async function status(){
+ let q='';try{const e=await navigator.storage.estimate();q=' · '+Math.round(e.usage/1048576)+' MB'}catch(x){}
+ const n=((await F.list())||[]).length;
+ const rTag=modelCapabilities.hasThinking?(S.reasoningEffort!=='off'?' 🧠'+S.reasoningEffort:' 🧠aus'):'';
+ $('#st').textContent='⬢ '+S.curName.split(' ')[0]+rTag+(ready?' ●':loadPct?' '+loadPct+'%':' ○');
+ $('#st2').textContent='ctx '+used+'/'+S.ctx+' · '+n+' Dateien'+q;
+ $('#bar i').style.width=Math.min(100,used/S.ctx*100)+'%';
+ if(modelCapabilities.hasThinking){
+  $('#kr').hidden=false;
+  $('#kr').textContent='🧠 DENKEN: '+S.reasoningEffort.toUpperCase();
+ }else{$('#kr').hidden=true;}
+}
 const btn=(t,fn,cls='')=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=fn;return b};
 const el=(tag,txt,cls)=>{const d=document.createElement(tag);if(txt)d.textContent=txt;if(cls)d.className=cls;return d};
 function add(cls,text){const d=el('div',text,'m '+cls);$('#log').appendChild(d);$('#log').scrollTop=1e9;return d}
@@ -107,7 +124,7 @@ function downloadFile(name,content){
 async function getWllamaCore(){
  const mod=await import(CDN+'index.js');
  const wc=(await import(CDN+'wasm-from-cdn.js')).default;
- if(!MM&&mod.ModelManager){try{MM=new mod.ModelManager()}catch(e){console.warn('ModelManager init:',e)}}
+ if(!MM&&mod.ModelManager){try{MM=new mod.ModelManager()}catch(e){}}
  return{mod,wc};
 }
 
@@ -121,18 +138,59 @@ async function getCachedUrls(){
  return new Map();
 }
 
-function formatPrompt(msgs,tpl){
+function analyzeModelCapabilities(winstance,modelUrl){
+ const cap={hasThinking:false,hasEffortLevels:false,nativeTemplate:'',effortLevels:[]};
+ const tpl=winstance.getChatTemplate?winstance.getChatTemplate():'';
+ cap.nativeTemplate=tpl||'';
+
+ const isR1=/r1|reasoning|deepseek/i.test(modelUrl);
+ const mentionsThink=tpl.includes('<think>')||tpl.includes('reasoning_content')||tpl.includes('thought');
+ const hasEffortParam=tpl.includes('reasoning_effort');
+
+ if(isR1||mentionsThink){
+  cap.hasThinking=true;
+ }
+ if(hasEffortParam){
+  cap.hasEffortLevels=true;
+  const m=tpl.match(/reasoning_effort\s+not\s+in\s*\(([^)]+)\)/);
+  if(m){
+   cap.effortLevels=m[1].split(',').map(s=>s.trim().replace(/['"]/g,'')).filter(Boolean);
+  }else{
+   cap.effortLevels=['low','medium','high'];
+  }
+  cap.effortLevels.push('off');
+ }else if(cap.hasThinking){
+  cap.effortLevels=['default','off'];
+ }
+ return cap;
+}
+
+function formatPrompt(msgs,tpl,effort){
+ let effInstruction='';
+ if(modelCapabilities.hasThinking&&effort&&effort!=='off'&&effort!=='default'){
+  effInstruction=`\n[Reasoning effort: ${effort}]`;
+ }
  if(tpl==='chatml'){
-  let out='';for(const m of msgs){out+='<|im_start|>'+m.role+NL+m.content+'<|im_end|>'+NL}
-  return out+'<|im_start|>assistant'+NL;
+  let out='';
+  for(let i=0;i<msgs.length;i++){
+   const m=msgs[i];
+   const isLastUser=(i===msgs.length-1&&m.role==='user');
+   const text=m.content+(isLastUser?effInstruction:'');
+   out+='<|im_start|>'+m.role+NL+text+'<|im_end|>'+NL;
+  }
+  const thinkPrefix=(modelCapabilities.hasThinking&&effort!=='off')?'<think>\n':'';
+  return out+'<|im_start|>assistant'+NL+thinkPrefix;
  }
  if(tpl==='llama3'){
-  let out='<|begin_of_text|>';for(const m of msgs){out+='<|start_header_id|>'+m.role+'<|end_header_id|>'+NL+NL+m.content+'<|eot_id|>'}
+  let out='<|begin_of_text|>';
+  for(const m of msgs){out+='<|start_header_id|>'+m.role+'<|end_header_id|>'+NL+NL+m.content+'<|eot_id|>'}
   return out+'<|start_header_id|>assistant<|end_header_id|>'+NL+NL;
  }
- let out='';for(const m of msgs){out+='<|start_of_role|>'+m.role+'<|end_of_role|>'+m.content+'<|end_of_text|>'}
+ let out='';
+ for(const m of msgs){out+='<|start_of_role|>'+m.role+'<|end_of_role|>'+m.content+'<|end_of_text|>'}
  return out+'<|start_of_role|>assistant<|end_of_role|>';
 }
+
 function stopTokens(tpl){
  if(tpl==='chatml')return['<|im_end|>','<|im_start|>','<|endoftext|>'];
  if(tpl==='llama3')return['<|eot_id|>','<|end_of_text|>'];
@@ -150,6 +208,10 @@ async function buildWorkspaceContext(){
  return out;
 }
 
+function stripThoughts(text){
+ return text.replace(/<think>[\s\S]*?<\/think>/g,'').trim();
+}
+
 async function build(){
  const mem=(await K.get('memory'))||'';
  const ws=await buildWorkspaceContext();
@@ -157,20 +219,23 @@ async function build(){
  const budget=S.ctx-S.maxTok-32;
  const keep=[];
  for(let i=hist.length-1;i>=0;i--){
-  keep.unshift(hist[i]);
-  const p=formatPrompt([{role:'system',content:sys},...keep],S.curTpl);
+  const item=Object.assign({},hist[i]);
+  if(item.role==='assistant')item.content=stripThoughts(item.content);
+  keep.unshift(item);
+  const p=formatPrompt([{role:'system',content:sys},...keep],S.curTpl,S.reasoningEffort);
   const n=await tk(p);
   if(n>budget){keep.shift();if(!keep.length)throw new Error('Nachricht zu lang fuer ctx '+S.ctx);break}
  }
  while(keep.length&&keep[0].role!=='user')keep.shift();
  const msgs=[{role:'system',content:sys},...keep];
- const prompt=formatPrompt(msgs,S.curTpl);
+ const prompt=formatPrompt(msgs,S.curTpl,S.reasoningEffort);
  const u=await tk(prompt);
  return{msgs,prompt,used:u,dropped:hist.length-keep.length};
 }
 
 async function parseAndExecuteActions(box,text){
- const lines=text.split(NL);
+ const clean=stripThoughts(text);
+ const lines=clean.split(NL);
  let curFile=null;
  for(let i=0;i<lines.length;i++){
   const l=lines[i];
@@ -208,29 +273,55 @@ async function parseAndExecuteActions(box,text){
 
 function render(box,text){
  box.textContent='';
- text.split(FENCE).forEach((p,i)=>{
-  if(i%2===0){if(p)box.appendChild(document.createTextNode(p))}
-  else{
-   const nl=p.indexOf(NL);
-   const rawLang=nl<0?'':p.slice(0,nl).trim().toLowerCase();
-   const code=nl<0?p:p.slice(nl+1);
-   const ext=EXT_ALIAS[rawLang]||rawLang||'txt';
-   const defName='script.'+ext;
-
-   const ch=el('div',null,'code-header');
-   ch.appendChild(el('span',(rawLang||ext).toUpperCase()+' CODE'));
-   const acts=el('div');
-   acts.appendChild(btn('DOWNLOAD',()=>downloadFile(defName,code),'mini primary'));
-   acts.appendChild(btn('SPEICHERN',async()=>{
-    const name=prompt('Dateiname für den Arbeitsbereich:',defName);
-    if(name){await F.put(name.trim(),code);add('o','✓ Im Workspace abgelegt: '+name.trim());status()}
-   },'mini'));
-   ch.appendChild(acts);
-
-   box.appendChild(ch);
-   box.appendChild(el('pre',code));
+ let think='',answer=text;
+ const startIdx=text.indexOf('<think>');
+ const endIdx=text.indexOf('</think>');
+ if(startIdx!==-1){
+  if(endIdx!==-1){
+   think=text.slice(startIdx+7,endIdx).trim();
+   answer=text.slice(endIdx+8).trim();
+  }else{
+   think=text.slice(startIdx+7).trim();
+   answer='';
   }
- });
+ }
+
+ if(think){
+  const det=document.createElement('details');
+  det.className='think-box';
+  det.open=Boolean(!answer);
+  const sm=document.createElement('summary');
+  sm.textContent='🧠 Gedankengang ('+think.split(/\s+/).length+' Wörter)';
+  det.appendChild(sm);
+  det.appendChild(document.createTextNode(think));
+  box.appendChild(det);
+ }
+
+ if(answer){
+  answer.split(FENCE).forEach((p,i)=>{
+   if(i%2===0){if(p)box.appendChild(document.createTextNode(p))}
+   else{
+    const nl=p.indexOf(NL);
+    const rawLang=nl<0?'':p.slice(0,nl).trim().toLowerCase();
+    const code=nl<0?p:p.slice(nl+1);
+    const ext=EXT_ALIAS[rawLang]||rawLang||'txt';
+    const defName='script.'+ext;
+
+    const ch=el('div',null,'code-header');
+    ch.appendChild(el('span',(rawLang||ext).toUpperCase()+' CODE'));
+    const acts=el('div');
+    acts.appendChild(btn('DOWNLOAD',()=>downloadFile(defName,code),'mini primary'));
+    acts.appendChild(btn('SPEICHERN',async()=>{
+     const name=prompt('Dateiname für den Arbeitsbereich:',defName);
+     if(name){await F.put(name.trim(),code);add('o','✓ Im Workspace abgelegt: '+name.trim());status()}
+    },'mini'));
+    ch.appendChild(acts);
+
+    box.appendChild(ch);
+    box.appendChild(el('pre',code));
+   }
+  });
+ }
 }
 
 async function ask(text){
@@ -239,24 +330,15 @@ async function ask(text){
  try{
   const b=await build();used=b.used;status();
   const box=add('a','');abort=new AbortController();let full='',raf=0;
+  if(modelCapabilities.hasThinking&&S.reasoningEffort!=='off'&&!full.startsWith('<think>')){
+   full='<think>\n';
+  }
   const stops=stopTokens(S.curTpl);
-  let it=null;
-  if(W.getChatTemplate&&W.getChatTemplate()){
-   try{
-    it=await W.createChatCompletion({
-     messages:b.msgs,max_tokens:S.maxTok,
-     sampling:{temp:S.temp,top_k:40,top_p:0.9,min_p:0.05,penalty_repeat:1.15},
-     stream:true,cache_prompt:true,abortSignal:abort.signal
-    });
-   }catch(err){it=null}
-  }
-  if(!it){
-   it=await W.createCompletion(b.prompt,{
-    nPredict:S.maxTok,
-    sampling:{temp:S.temp,top_k:40,top_p:0.9,min_p:0.05,penalty_repeat:1.15},
-    stopTokens:stops,stream:true,cache_prompt:true,abortSignal:abort.signal
-   });
-  }
+  let it=await W.createCompletion(b.prompt,{
+   nPredict:S.maxTok,
+   sampling:{temp:S.temp,top_k:40,top_p:0.9,min_p:0.05,penalty_repeat:1.15},
+   stopTokens:stops,stream:true,cache_prompt:true,abortSignal:abort.signal
+  });
   try{
    for await(const c of it){
     const d=(c.choices&&c.choices[0]&&c.choices[0].delta&&c.choices[0].delta.content)??c.token??(typeof c.currentText==='string'?c.currentText:null);
@@ -282,7 +364,7 @@ async function loadModel(mObj){
  try{
   if(W){try{await W.unload()}catch(x){};W=null;ready=false}
   S.curUrl=mObj.u;S.curName=mObj.n;S.curTpl=mObj.tpl||'chatml';
-  localStorage.setItem('bb_v2',JSON.stringify(S));
+  localStorage.setItem('bb_v3',JSON.stringify(S));
   loadPct=1;status();
   add('s',`Lade ${mObj.n} (ctx ${S.ctx})...`);
   const line=add('s','0%');
@@ -296,13 +378,45 @@ async function loadModel(mObj){
     status();
    }
   });
-  W=w;ready=true;loadPct=0;status();
+  W=w;ready=true;loadPct=0;
+
+  modelCapabilities=analyzeModelCapabilities(W,mObj.u);
+  if(modelCapabilities.hasThinking){
+   if(!modelCapabilities.effortLevels.includes(S.reasoningEffort)){
+    S.reasoningEffort=modelCapabilities.effortLevels[0]||'default';
+   }
+   add('o',`🧠 Denk-Architektur erkannt: Stufen: [${modelCapabilities.effortLevels.join(', ')}]`);
+  }else{
+   S.reasoningEffort='off';
+  }
+  status();
   add('o',`✓ ${mObj.n} einsatzbereit.`);
   const b=await build().catch(()=>({used:0}));used=b.used;status();
  }catch(e){
   loadPct=0;ready=false;status();
   add('e','Ladefehler: '+(e&&e.message||e));
  }
+}
+
+function renderReasoningPanel(){
+ if(!modelCapabilities.hasThinking)return;
+ const w=el('div');
+ w.appendChild(el('p','Dieses Modell unterstützt CoT (Chain-of-Thought) bzw. Reasoning. Du kannst die echten, vom Modell unterstützten Stufen wählen:','s'));
+ const sel=el('select');
+ modelCapabilities.effortLevels.forEach(lvl=>{
+  const opt=el('option',lvl.toUpperCase()+(lvl==='off'?' (Deaktiviert)':''));
+  opt.value=lvl;sel.appendChild(opt);
+ });
+ sel.value=S.reasoningEffort;
+ w.appendChild(sel);
+ w.appendChild(btn('STUFE ANWENDEN',()=>{
+  S.reasoningEffort=sel.value;
+  localStorage.setItem('bb_v3',JSON.stringify(S));
+  $('#pn').hidden=true;
+  status();
+  add('o',`✓ Reasoning-Stufe gesetzt auf: ${S.reasoningEffort.toUpperCase()}`);
+ },'primary'));
+ panel('🧠 Reasoning / Denk-Stufen',[w]);
 }
 
 async function renderModelsHub(){
@@ -313,7 +427,7 @@ async function renderModelsHub(){
 
  const addBox=el('div',null,'card');
  addBox.appendChild(el('h4','Neues GGUF-Modell herunterladen'));
- const inName=el('input');inName.placeholder='Modell-Name (z.B. DeepSeek-Coder 1.3B)';
+ const inName=el('input');inName.placeholder='Modell-Name (z.B. DeepSeek-R1-1.5B)';
  const inUrl=el('input');inUrl.placeholder='Direkte Hugging Face GGUF-Download-URL';
  const inTpl=el('select');
  inTpl.appendChild(el('option','ChatML (Qwen, SmolLM2, DeepSeek)','chatml'));
@@ -337,8 +451,10 @@ async function renderModelsHub(){
   const card=el('div',null,'card '+(m.u===S.curUrl?'active':''));
   const h=el('h4');
   h.appendChild(document.createTextNode(m.n));
-  const isCached=cachedMap.has(m.u);
-  if(isCached)h.appendChild(el('span','LOKAL GESPEICHERT','badge'));
+  const badges=el('span');
+  if(/r1|reasoning/i.test(m.n)||/r1/i.test(m.u))badges.appendChild(el('span','REASONING ','badge badge-reason'));
+  if(cachedMap.has(m.u))badges.appendChild(el('span','LOKAL','badge'));
+  h.appendChild(badges);
   card.appendChild(h);
   card.appendChild(el('p',(m.mb?m.mb+' MB · ':'')+m.desc));
 
@@ -348,7 +464,7 @@ async function renderModelsHub(){
    loadModel(m);
   },m.u===S.curUrl?'primary':''));
 
-  if(isCached){
+  if(cachedMap.has(m.u)){
    acts.appendChild(btn('CACHE LÖSCHEN',async()=>{
     if(confirm('Lokalen Cache für '+m.n+' entfernen?')){
      try{
@@ -424,14 +540,15 @@ function renderSettings(){
  w.appendChild(labelEl('Temperatur (0.1 - 0.7):',inTemp));
  w.appendChild(labelEl('System-Prompt:',sy));
  w.appendChild(btn('SPEICHERN & NEU LADEN',()=>{
-  S.ctx=+sc.value;S.maxTok=+inTok.value||350;S.temp=+inTemp.value||0.2;S.sys=sy.value;
-  localStorage.setItem('bb_v2',JSON.stringify(S));
+  S.ctx=+sc.value;S.maxTok=+inTok.value||450;S.temp=+inTemp.value||0.2;S.sys=sy.value;
+  localStorage.setItem('bb_v3',JSON.stringify(S));
   location.reload();
  },'primary'));
  panel('Einstellungen',[w]);
 }
 
 $('#km').onclick=renderModelsHub;
+$('#kr').onclick=renderReasoningPanel;
 $('#kd').onclick=renderFiles;
 $('#kmem').onclick=renderMemory;
 $('#ke').onclick=renderSettings;
@@ -453,7 +570,7 @@ $('#f').onsubmit=e=>{e.preventDefault();if(busy){abort&&abort.abort();return}con
 $('#in').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,160)+'px'});
 
 (async()=>{
- add('a','BUMBLEBEE LAB · Universal Coding-Workspace (Python, JS, TS, Swift, Rust etc.).');
+ add('a','BUMBLEBEE LAB · Autonome Coding-KI mit dynamischer Reasoning-Erkennung.');
  hist=(await K.get('chat'))||[];
  hist.forEach(m=>{if(m.role==='user')add('u',m.content);else{const b=add('a','');render(b,m.content)}});
  status();
