@@ -1,0 +1,227 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#06070b"><title>Bumblebee v5</title>
+<style>
+:root{--y:#ffc400;--bl:#4fc3ff;--gr:#7dffa0;--rt:#ff6b5a;--g:rgba(9,10,15,.64);--gs:rgba(8,9,13,.84);--l:rgba(255,196,0,.3);--tx:#ece9df;--le:#9a9684;--m:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#05060a;color:var(--tx);font:15px/1.5 var(--m)}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;position:relative}
+#bg{position:fixed;inset:0;z-index:0;background:radial-gradient(60% 40% at 72% 18%,rgba(79,195,255,.16),transparent 70%),radial-gradient(70% 50% at 30% 10%,rgba(255,196,0,.14),transparent 70%),linear-gradient(180deg,#0d0e14,#05060a);background-size:cover;background-position:center top}
+#bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,6,10,.8) 0%,rgba(5,6,10,.28) 36%,rgba(5,6,10,.5) 68%,rgba(5,6,10,.94) 100%)}
+#eyes{position:fixed;inset:0;z-index:0;pointer-events:none}#eyes i{position:absolute;top:34.5%;width:22%;height:11%;margin:-5.5% 0 0 -11%;border-radius:50%;background:radial-gradient(closest-side,rgba(79,195,255,.55),transparent);opacity:.25;transition:opacity .4s}
+#eyes i:nth-child(1){left:16%}#eyes i:nth-child(2){left:64%}body.denkt #eyes i{animation:aug 1s infinite}@keyframes aug{50%{opacity:.95}}
+.scan{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.06;background:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px)}
+header,#log,#dock,#bar,#rec,#cr{position:relative;z-index:2}
+header{padding:calc(env(safe-area-inset-top) + 10px) 16px 8px}
+.brand{display:flex;align-items:center;gap:10px}.logo{width:20px;height:20px;background:var(--y);clip-path:polygon(50% 0,100% 100%,0 100%);filter:drop-shadow(0 0 8px rgba(255,196,0,.6))}
+.brand h1{margin:0;font-size:18px;letter-spacing:.3em;color:var(--y)}.brand small{color:var(--le);font-size:10px;letter-spacing:.2em}.ver{margin-left:auto;font-size:11px;color:#101010;background:var(--y);border-radius:8px;padding:2px 8px;font-weight:700}
+.chips{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;padding:4px 10px;border-radius:999px;background:var(--g);border:1px solid rgba(255,255,255,.1);color:#cfcab8;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--le)}.chip.ok i{background:var(--gr);box-shadow:0 0 8px var(--gr)}.chip.warn i{background:var(--y);box-shadow:0 0 8px var(--y)}.chip.bad i{background:var(--rt);box-shadow:0 0 8px var(--rt)}
+#bar{height:3px;background:#1b1b1b;display:none}#bar i{display:block;height:100%;width:0;background:var(--y);transition:width .3s}
+#log{flex:1;overflow:auto;padding:6px 14px 12px;-webkit-overflow-scrolling:touch}
+.m{margin:10px 0;padding:11px 14px;border-radius:14px;background:var(--g);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);white-space:pre-wrap;word-break:break-word;max-width:90%}
+.m.bot{border-color:var(--l);border-top-left-radius:3px;box-shadow:inset 3px 0 0 var(--y)}
+.m.user{margin-left:auto;background:rgba(14,28,46,.7);border-color:rgba(79,195,255,.35);border-top-right-radius:3px;box-shadow:inset -3px 0 0 var(--bl)}
+.m.sys{max-width:100%;color:#b9b49f;font-size:13px;border-style:dashed}.m.err{max-width:100%;color:#ffb0a4;border-color:#8a3a30;background:rgba(60,12,8,.7)}
+.m.md{white-space:normal}.m p{margin:4px 0}.m pre{background:#000;padding:8px;border-radius:8px;overflow:auto}.m code{color:#9f9}
+#cr{margin:0 14px;display:none}
+#rec{display:none;margin:0 14px 6px;padding:10px 12px;border-radius:14px;background:rgba(40,8,8,.82);border:1px solid #a33;align-items:center;gap:10px}#rec.on{display:flex}
+#rec .dot{width:10px;height:10px;border-radius:50%;background:#f33;animation:p 1s infinite}@keyframes p{50%{opacity:.25}}
+.bars{display:flex;align-items:center;gap:2px;height:30px;flex:1}.bars i{display:block;width:3px;min-height:3px;border-radius:2px;background:#5d5a4c}.bars i.on{background:var(--y)}
+.memo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:94%;background:var(--gs)}.memo .pl{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--y);background:rgba(255,196,0,.1);color:var(--y);font-size:15px;padding:0;box-shadow:0 0 14px rgba(255,196,0,.25)}
+.memo .meta{font-size:11px;color:var(--le);flex-basis:100%;border-top:1px solid rgba(255,255,255,.07);padding-top:8px}.memo .meta b{color:var(--gr)}.memo .meta b.x{color:var(--rt)}
+#dock{padding:6px 12px calc(env(safe-area-inset-bottom) + 8px);background:linear-gradient(0deg,rgba(5,6,10,.97) 60%,rgba(5,6,10,0))}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}nav button{padding:8px 2px;font-size:10px;letter-spacing:.06em}
+button{font:600 11px var(--m);letter-spacing:.1em;color:var(--y);background:rgba(14,14,16,.74);border:1px solid var(--l);border-radius:11px;padding:9px 12px;touch-action:manipulation}
+button:active{transform:scale(.96)}button.on{background:var(--y);color:#101010}button.go{background:var(--y);color:#101010;border-color:var(--y)}
+#f{padding:10px;border-radius:18px;background:var(--gs);border:1px solid var(--l);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#in{width:100%;display:block;background:transparent;border:0;outline:0;resize:none;color:#fff;font:inherit;min-height:26px;max-height:28vh}#in::placeholder{color:#7d7966}
+.row{display:flex;gap:6px;margin-top:8px}.row .sp{flex:1}.send{padding:10px 20px;border-radius:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+#sheet{position:fixed;inset:0;z-index:5;background:rgba(5,6,10,.97);display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 14px 14px}#sheet.on{display:flex}
+.shh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.shh b{color:var(--y);letter-spacing:3px}
+#shb{flex:1;overflow:auto}#shb h4{color:var(--y);margin:14px 0 6px;font-size:12px;letter-spacing:2px}
+.it{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;border:1px solid #2a2a2a;border-radius:10px;margin:6px 0;background:rgba(255,255,255,.03)}.it small{color:var(--le)}.it.sel{border-color:var(--y)}.it.dis{opacity:.5}
+textarea.big{width:100%;min-height:40vh;background:#05060a;color:#9f9;border:1px solid #333;border-radius:10px;padding:10px;font:13px var(--m)}
+pre.o{background:#000;color:#8fa;padding:8px;border-radius:8px;max-height:24vh;overflow:auto;font-size:12px;white-space:pre-wrap}
+select{background:#111;color:var(--y);border:1px solid var(--l);border-radius:8px;padding:8px;font:inherit}
+.tg{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #222}.hint{color:var(--le);font-size:12px}
+</style></head><body>
+<div id="bg"></div><div id="eyes"><i></i><i></i></div><div class="scan"></div>
+<header><div class="brand"><div class="logo"></div><h1>BUMBLEBEE</h1><small>CYBERTRON OS // 2050</small><span class="ver">v5</span></div>
+<div class="chips"><span class="chip bad" id="cm"><i></i>kein Modell</span><span class="chip bad" id="ca"><i></i>Server</span><span class="chip" id="ct"><i></i>Threads</span><span class="chip" id="cb"><i></i>Budget</span><span class="chip" id="cg"><i></i>Gedächtnis</span></div></header>
+<div id="bar"><i id="barfill"></i></div>
+<main id="log"></main>
+<div id="rec"><span class="dot"></span><span id="rt">0:00</span><div class="bars" id="rb"></div><button id="rs" class="go">STOPP</button></div>
+<div id="dock"><nav><button data-s="model">MODELL</button><button data-s="chats">CHATS</button><button data-s="files">DATEIEN</button><button data-s="mem">GEDÄCHTNIS</button><button data-s="set">EINSTELL.</button></nav>
+<form id="f"><textarea id="in" rows="1" placeholder="Nachricht an Bumblebee ..."></textarea><div class="row"><button type="button" id="bd">DIKTAT</button><button type="button" id="bm">MEMO</button><button type="button" id="bt">TON AN</button><span class="sp"></span><button id="go" class="go send">SENDEN</button></div></form></div>
+<div id="sheet"><div class="shh"><b id="sht"></b><button id="shx">SCHLIESSEN</button></div><div id="shb"></div></div>
+<script src="marked.js" onerror="this.remove()"></script>
+<script>
+const $=s=>document.querySelector(s);
+const J=async(u,o)=>{const r=await fetch(u,o);return r.json()};
+const P=(u,d)=>J(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+const LOGS=[];const LOG=m=>{LOGS.push(new Date().toLocaleTimeString()+' '+m);if(LOGS.length>80)LOGS.shift();try{fetch('/api/log',{method:'POST',body:JSON.stringify({msg:String(m)})}).catch(()=>{})}catch(e){}};
+window.addEventListener('error',e=>LOG('JS-Fehler: '+e.message+' @'+(e.filename||'').split('/').pop()+':'+e.lineno));
+window.addEventListener('unhandledrejection',e=>LOG('Promise-Fehler: '+(e.reason&&e.reason.message||e.reason)));
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const LS=(k,d)=>localStorage.getItem(k)===null?d:localStorage.getItem(k);
+const S={api:false,ready:false,busy:false,loading:0,model:'',mem:'',tone:LS('bbTon','1')==='1',auto:LS('bbAuto','1')==='1',aload:LS('bbLoad','1')==='1',ctx:+LS('bbCtx',2048),thr:+LS('bbThr',4),budget:+LS('bbBudget',600),crash:''};
+let W=null,abort=null,hist=[],spoken=0,cur='',dict=null;
+const bad=()=>{try{return JSON.parse(localStorage.bbBad||'[]')}catch(e){return[]}};
+(function(){const c=localStorage.bbLoading;if(!c)return;localStorage.removeItem('bbLoading');try{const o=JSON.parse(c),b=bad();if(!b.includes(o.n))b.push(o.n);localStorage.bbBad=JSON.stringify(b);S.budget=Math.max(200,Math.floor(o.mb*.7));localStorage.bbBudget=S.budget;S.crash='Safari wurde beim Laden von '+o.n+' beendet (Speicher). Budget automatisch auf '+S.budget+' MB gesenkt, Modell gesperrt.'}catch(e){}})();
+const SYS='Du bist Bumblebee, ein hilfsbereiter Assistent im Transformers-Stil. Antworte auf Deutsch, kurz und klar. /no_think\nDu hast einen Arbeitsordner HomeLab. Befehle, jeweils auf eigener Zeile:\n<<<LIST>>> zeigt alle Dateien.\n<<<READ: pfad>>> liest eine Datei.\n<<<SEARCH: begriff>>> durchsucht Dateien.\n<<<MEM: fakt>>> merkt einen dauerhaften Fakt.\n<<<FILE: pfad>>>\nInhalt\n<<<END>>> speichert eine Datei.\nNutze Befehle nur wenn noetig. Pfade relativ, ohne "..". Python-Dateien (.py) fuehrt der Nutzer per Knopf aus.';
+const day=()=>new Date().toISOString().slice(0,10);
+const IDB=new Promise((ok,no)=>{const r=indexedDB.open('bb5',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'path'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(m,fn)=>{const db=await IDB;return new Promise((ok,no)=>{const t=db.transaction('f',m),s=t.objectStore('f'),r=fn(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
+const lget=p=>tx('readonly',s=>s.get(p)),lput=o=>tx('readwrite',s=>s.put(o)),lall=()=>tx('readonly',s=>s.getAll()),ldel=p=>tx('readwrite',s=>s.delete(p));
+const fs={
+ async list(){const m={};((await lall())||[]).forEach(x=>{m[x.path]={path:x.path,size:(x.content||'').length}});if(S.api){try{(await J('/api/tree')).forEach(x=>{m[x.path]=Object.assign(m[x.path]||{},x)})}catch(e){}}return Object.values(m).sort((a,b)=>a.path<b.path?-1:1)},
+ async read(p){const o=await lget(p);if(S.api&&!(o&&(o.dirty||o.pa))){try{const r=await J('/api/read?path='+encodeURIComponent(p));if(r.content!==undefined){await lput({path:p,content:r.content});return r.content}}catch(e){}}return o?o.content:null},
+ async write(p,c){await lput({path:p,content:c,dirty:true});if(S.api){try{const r=await P('/api/write',{path:p,content:c});if(r.ok)await lput({path:p,content:c});else return r}catch(e){}}return{ok:true}},
+ async append(p,c){let o=await lget(p);if(!o)o={path:p,content:(S.api?await fs.read(p):'')||''};o.content+=c;let sent=false;if(S.api&&!o.dirty){try{sent=!!(await P('/api/append',{path:p,content:c})).ok}catch(e){}}if(!sent)o.pa=(o.pa||'')+c;await lput(o);return{ok:true}},
+ async del(p){await ldel(p);if(S.api)try{await P('/api/delete',{path:p})}catch(e){}},
+ async sync(){const l=(await lall())||[];for(const o of l){try{if(o.dirty){const r=await P('/api/write',{path:o.path,content:o.content});if(r.ok){o.dirty=false;o.pa='';await lput(o)}}else if(o.pa){const r=await P('/api/append',{path:o.path,content:o.pa});if(r.ok){o.pa='';await lput(o)}}}catch(e){break}}}
+};
+function chips(){const m=$('#cm');if(S.ready){m.innerHTML='<i></i>'+S.model.replace(/\.gguf$/i,'').slice(0,22);m.className='chip ok'}else if(S.loading){m.innerHTML='<i></i>lädt '+S.loading+'%';m.className='chip warn'}else{m.innerHTML='<i></i>kein Modell';m.className='chip bad'}
+$('#ca').innerHTML='<i></i>'+(S.api?'Server ✓':'Server aus');$('#ca').className='chip '+(S.api?'ok':'warn');$('#ct').innerHTML='<i></i>Threads '+(crossOriginIsolated?'✓':'✕');$('#ct').className='chip '+(crossOriginIsolated?'ok':'warn');
+$('#cb').innerHTML='<i></i>Budget '+S.budget+' MB';$('#cg').innerHTML='<i></i>Gedächtnis '+(S.mem||'').length+' Z.'}
+function add(c,t){const d=document.createElement('div');d.className='m '+c;if(t!==undefined)d.textContent=t;$('#log').appendChild(d);$('#log').scrollTop=1e9;return d}
+const noThink=t=>t.replace(/<think>[\s\S]*?(<\/think>|$)/g,'');
+function view(t){t=noThink(t);t=t.replace(/<<<FILE:\s*([^>\n]+?)\s*>>>\n?([\s\S]*?)(<<<END>>>|$)/g,(m,p,c)=>'[Datei '+p+': '+c.split('\n').length+' Zeilen]');return t.replace(/<<<(LIST|READ:[^>]*|SEARCH:[^>]*|MEM:[^>]*)>>>/g,'[$1]').trim()}
+function spk(t){return view(t).replace(/\[[^\]]*\]/g,' ').replace(/[*#`_>]/g,'')}
+function clean(h){const t=document.createElement('template');t.innerHTML=h;t.content.querySelectorAll('script,iframe,object,embed,link,style,form,input,button').forEach(x=>x.remove());t.content.querySelectorAll('*').forEach(x=>{[...x.attributes].forEach(a=>{if(/^on/i.test(a.name)||/javascript:/i.test(a.value))x.removeAttribute(a.name)})});return t.innerHTML}
+function finish(el,t){const v=view(t);if(window.marked&&v){try{el.innerHTML=clean(window.marked.parse(v));el.classList.add('md')}catch(e){el.textContent=v}}else el.textContent=v||'(leer)'}
+async function ping(){let ok=false;try{const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);const r=await fetch('/api/ping',{signal:c.signal,cache:'no-store'});clearTimeout(t);ok=r.ok}catch(e){}
+const was=S.api;S.api=ok;if(ok&&!was){await fs.sync();await loadMem();LOG('Server erreichbar')}if(!ok&&was)LOG('Server aus');chips()}
+async function loadMem(){const c=await fs.read('MEMORY.md');if(c!==null)S.mem=c;chips()}
+async function remember(f){const line='- '+day()+': '+f+'\n';S.mem=(S.mem||'')+line;await fs.append('MEMORY.md',line);chips()}
+function sheet(t,build){$('#sht').textContent=t;const b=$('#shb');b.textContent='';build(b);$('#sheet').classList.add('on')}
+$('#shx').onclick=()=>$('#sheet').classList.remove('on');
+function el(tag,cls,txt,fn){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;if(fn)e.onclick=fn;return e}
+const HF='https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/';
+const CAT=[{n:'qwen3-0.6b-q4_k_m.gguf',mb:397,u:HF+'Qwen3-0.6B-Q4_K_M.gguf'},{n:'qwen3-0.6b-q6_k.gguf',mb:495,u:HF+'Qwen3-0.6B-Q6_K.gguf'},{n:'qwen3-0.6b-q8_0.gguf',mb:639,u:HF+'Qwen3-0.6B-Q8_0.gguf'}];
+async function allModels(){let sv=[];try{sv=await J('/api/models');localStorage.bbModels=JSON.stringify(sv)}catch(e){sv=JSON.parse(localStorage.bbModels||'[]')}
+ const o=sv.filter(m=>!/lfm/i.test(m.name)).map(m=>({n:m.name,mb:m.mb,u:location.origin+'/'+m.name,src:'iCloud/Server'}));
+ CAT.forEach(c=>{if(!o.some(x=>x.n.toLowerCase()===c.n))o.push(Object.assign({src:'Hugging Face'},c))});return o.sort((a,b)=>a.mb-b.mb)}
+function openModel(){sheet('MODELL',async b=>{const ms=await allModels();
+ b.append(el('div','hint','Safari erlaubt einem Tab etwa 2 GB. Das Modell wird dort mehrfach gehalten, darum laufen nur Modelle bis rund 0,6 GB sicher. Das Budget unten steuert die Auswahl.'));
+ b.append(el('h4','','SPEICHER-BUDGET: '+S.budget+' MB'));const sl=el('input');sl.type='range';sl.min=200;sl.max=1200;sl.step=50;sl.value=S.budget;sl.style.width='100%';sl.oninput=()=>{S.budget=+sl.value;localStorage.bbBudget=S.budget;b.querySelector('h4').textContent='SPEICHER-BUDGET: '+S.budget+' MB';chips()};b.append(sl);
+ ms.forEach(m=>{const over=m.mb>S.budget,blk=bad().includes(m.n);const r=el('div','it'+(m.n===S.model?' sel':'')+(over||blk?' dis':''));r.append(el('span','',m.n.replace(/\.gguf$/i,'')+' · '+m.mb+' MB · '+m.src+(blk?' · GESPERRT (Absturz)':over?' · über Budget':'')));
+ r.append(el('button',m.n===S.model?'on':'',m.n===S.model?'AKTIV':'LADEN',()=>{if((over||blk)&&!confirm('Dieses Modell kann Safari beenden. Trotzdem laden?'))return;localStorage.bbModel=m.n;location.reload()}));b.append(r)});
+ b.append(el('button','','SPERREN & BUDGET ZURÜCKSETZEN',()=>{localStorage.removeItem('bbBad');S.budget=600;localStorage.bbBudget=600;chips();$('#shx').click()}))})}
+async function initModel(){
+ try{
+  const ms=await allModels();let m=ms.find(x=>x.n===localStorage.bbModel&&!bad().includes(x.n));
+  if(!m)m=ms.find(x=>x.n==='qwen3-0.6b-q4_k_m.gguf'&&x.mb<=S.budget&&!bad().includes(x.n))||ms.find(x=>x.mb<=S.budget&&!bad().includes(x.n))||ms[0];
+  S.model=m.n;chips();
+  if(!S.aload){add('sys','Modell nicht automatisch geladen. Tippe MODELL → LADEN.');return}
+  let es=[];try{es=await J('/api/esm');localStorage.bbEsm=JSON.stringify(es)}catch(e){es=JSON.parse(localStorage.bbEsm||'[]')}
+  let mod=null;for(const u of ['/web/esm/index.js','/web/esm/index.min.js']){try{mod=await import(u);LOG('wllama: '+u);break}catch(e){LOG('Import '+u+': '+e.message)}}
+  if(!mod||!mod.Wllama){add('err','wllama nicht ladbar. Server starten (Port 31416) und Seite neu laden.');return}
+  const w=es.filter(x=>x.endsWith('.wasm')),cfg={default:w.find(x=>/wllama\.wasm$/.test(x))||w[0]};
+  const s=w.find(x=>/single/.test(x)),mu=w.find(x=>/multi/.test(x));if(s)cfg['single-thread/wllama.wasm']=s;if(mu)cfg['multi-thread/wllama.wasm']=mu;
+  W=new mod.Wllama(cfg);$('#bar').style.display='block';S.loading=1;chips();let last=-1;
+  localStorage.bbLoading=JSON.stringify({n:m.n,mb:m.mb,t:Date.now()});LOG('Lade '+m.n+' von '+m.src);
+  await W.loadModelFromUrl(m.u,{n_ctx:S.ctx,n_threads:S.thr,allowOffline:true,progressCallback:({loaded,total})=>{const p=Math.max(1,Math.round(loaded/total*100));S.loading=p;$('#barfill').style.width=p+'%';chips();if(p>=last+25){last=p;LOG('Laden '+p+'%')}}});
+  localStorage.removeItem('bbLoading');localStorage.bbModel=m.n;S.loading=0;S.ready=true;$('#bar').style.display='none';chips();LOG('Modell bereit: '+m.n);add('sys','Modell bereit: '+m.n+' · '+m.mb+' MB. Schreib etwas oder tippe DIKTAT / MEMO.')
+ }catch(e){localStorage.removeItem('bbLoading');S.loading=0;$('#bar').style.display='none';chips();add('err','Modellfehler: '+e.message);LOG('Modellfehler: '+(e&&e.stack||e))}}
+async function gen(msgs,on){
+ let text='';abort=new AbortController();let it=null;
+ try{it=await W.createChatCompletion(msgs,{nPredict:450,sampling:{temp:.6,top_k:40,top_p:.9},stream:true,abortSignal:abort.signal})}catch(e){LOG('v2-Aufruf: '+e.message);it=null}
+ if(!it||!it[Symbol.asyncIterator])it=await W.createChatCompletion({messages:msgs,max_tokens:450,temperature:.6,top_p:.9,stream:true,abortSignal:abort.signal});
+ try{for await(const c of it){text=c.currentText!==undefined?c.currentText:text+((c.choices&&c.choices[0]&&c.choices[0].delta&&c.choices[0].delta.content)||'');on(text)}}catch(e){if(!abort.signal.aborted)throw e}
+ return text}
+function say(t){if(!S.tone||!t.trim()||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.pitch=.7;speechSynthesis.speak(u)}
+function streamSay(t){const s=spk(t),r=s.slice(spoken),m=r.match(/^[\s\S]*[.!?\n]/);if(m){say(m[0]);spoken+=m[0].length}}
+async function cmds(full){
+ let out='',m;const re=/<<<FILE:\s*([^>\n]+?)\s*>>>\n?([\s\S]*?)<<<END>>>/g;
+ while((m=re.exec(full))){const r=await fs.write(m[1],m[2]);out+=r.error?'Fehler '+m[1]+': '+r.error+'\n':'';add('sys',r.error?'FEHLER '+m[1]+': '+r.error:'Datei gespeichert: '+m[1]+(S.api?'':' (lokal, wird später synchronisiert)'))}
+ if(/<<<LIST>>>/.test(full))out+='Dateien: '+((await fs.list()).map(x=>x.path).join(', ')||'(leer)')+'\n';
+ const rr=/<<<READ:\s*([^>\n]+?)\s*>>>/g;while((m=rr.exec(full))){const c=await fs.read(m[1]);out+='Inhalt von '+m[1]+':\n'+(c===null?'nicht gefunden':c.slice(0,3000))+'\n'}
+ const sr=/<<<SEARCH:\s*([^>\n]+?)\s*>>>/g;while((m=sr.exec(full))){const q=m[1].toLowerCase();let hits=[];for(const f of await fs.list()){const c=await fs.read(f.path);if(c&&c.toLowerCase().includes(q)){const i=c.toLowerCase().indexOf(q);hits.push(f.path+': '+c.slice(Math.max(0,i-30),i+90).replace(/\n/g,' '))}if(hits.length>=15)break}out+='Treffer fuer '+m[1]+':\n'+(hits.join('\n')||'keine')+'\n'}
+ const mr=/<<<MEM:\s*([^>\n]+?)\s*>>>/g;while((m=mr.exec(full))){await remember(m[1]);add('sys','Gemerkt: '+m[1])}
+ return out.trim()}
+async function ask(text){
+ text=text.trim();if(!text||S.busy)return;
+ if(!S.ready){add('sys',S.loading?'Modell lädt noch '+S.loading+'% ...':'Noch kein Modell geladen. Tippe MODELL.');return}
+ if(/^\/merk\s/i.test(text)){const f=text.replace(/^\/merk\s+/i,'');await remember(f);add('sys','Gemerkt: '+f);return}
+ S.busy=true;document.body.classList.add('denkt');$('#go').textContent='STOPP';add('user',text);hist.push({role:'user',content:text});let log='**Du:** '+text+'\n\n';
+ try{for(let r=0;r<3;r++){
+  const msgs=[{role:'system',content:SYS+'\nGedaechtnis:\n'+(S.mem||'').slice(-1000)},...hist.slice(-6)];const e=add('bot','...');spoken=0;
+  const full=await gen(msgs,t=>{e.textContent=view(t)||'...';$('#log').scrollTop=1e9;streamSay(t)});
+  finish(e,full);say(spk(full).slice(spoken));spoken=1e9;log+='**Bumblebee:** '+view(full)+'\n\n';
+  hist.push({role:'assistant',content:noThink(full).slice(0,1500)});
+  const res=await cmds(full);if(!res)break;hist.push({role:'user',content:'[Ergebnis] '+res})}
+ }catch(e){add('err','Fehler: '+e.message);LOG('Chatfehler: '+(e&&e.stack||e))}
+ await fs.append('sessions/'+day()+'.md',log);S.busy=false;document.body.classList.remove('denkt');$('#go').textContent='SENDEN'}
+$('#f').onsubmit=e=>{e.preventDefault();if(S.busy){abort&&abort.abort();return}const t=$('#in').value;$('#in').value='';ask(t)};
+$('#in').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,150)+'px'});
+const tone=v=>{S.tone=v;localStorage.bbTon=v?'1':'0';$('#bt').textContent=v?'TON AN':'TON AUS';$('#bt').classList.toggle('on',v);if(!v&&window.speechSynthesis)speechSynthesis.cancel()};
+$('#bt').onclick=()=>tone(!S.tone);tone(S.tone);
+$('#bd').onclick=()=>{
+ if(dict){dict.stop();return}
+ if(!SR){add('sys','Diktat nicht verfügbar. Nutze das Mikrofon-Symbol der iOS-Tastatur.');return}
+ const r=new SR();r.lang='de-DE';r.interimResults=true;dict=r;let txt='';$('#bd').textContent='STOPP';$('#bd').classList.add('on');
+ r.onresult=e=>{txt='';for(const x of e.results)txt+=x[0].transcript;$('#in').value=txt};
+ r.onerror=e=>{LOG('Diktat: '+e.error);if(/not-allowed|service-not-allowed/.test(e.error))add('sys','Mikrofon blockiert: Safari → Einstellungen für Webseiten erlauben.')};
+ r.onend=()=>{dict=null;$('#bd').textContent='DIKTAT';$('#bd').classList.remove('on');if(txt.trim()&&S.auto){$('#in').value='';ask(txt)}};
+ try{r.start()}catch(e){dict=null;$('#bd').textContent='DIKTAT';$('#bd').classList.remove('on')}};
+let mr=null,chunks=[],lv=[],ac=null,an=null,tm=null,t0=0,strm=null;
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function bars(box,arr,n,on){box.textContent='';const step=Math.max(1,Math.floor(arr.length/n))||1;for(let i=0;i<n;i++){let m=0;for(let j=i*step;j<(i+1)*step&&j<arr.length;j++)m=Math.max(m,arr[j]);const b=document.createElement('i');b.style.height=Math.max(3,Math.round(m*28))+'px';if(on!==undefined&&i<on)b.className='on';box.appendChild(b)}}
+async function memoStart(){
+ try{strm=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){add('sys','Mikrofon verweigert: Safari → Einstellungen für Webseiten.');LOG('Mikrofon: '+e.name);return}
+ const mt=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+ try{mr=new MediaRecorder(strm,mt?{mimeType:mt}:undefined)}catch(e){add('sys','Aufnahme nicht möglich: '+e.message);strm.getTracks().forEach(t=>t.stop());return}
+ chunks=[];lv=[];ac=new (window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=256;ac.createMediaStreamSource(strm).connect(an);
+ mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};mr.onstop=memoDone;mr.start(250);t0=Date.now();
+ $('#rec').classList.add('on');$('#bm').textContent='STOPP';$('#bm').classList.add('on');
+ tm=setInterval(()=>{const a=new Uint8Array(an.fftSize);an.getByteTimeDomainData(a);let m=0;for(const v of a)m=Math.max(m,Math.abs(v-128));lv.push(Math.min(1,m/90));$('#rt').textContent=fmt((Date.now()-t0)/1000);bars($('#rb'),lv.slice(-40),40)},100)}
+function memoStop(){clearInterval(tm);if(mr&&mr.state!=='inactive')mr.stop();$('#rec').classList.remove('on');$('#bm').textContent='MEMO';$('#bm').classList.remove('on')}
+$('#bm').onclick=()=>{if(mr&&mr.state==='recording')memoStop();else memoStart()};$('#rs').onclick=memoStop;
+function memoDone(){
+ const type=(mr&&mr.mimeType)||'audio/mp4',dur=(Date.now()-t0)/1000;try{ac.close()}catch(e){}if(strm)strm.getTracks().forEach(t=>t.stop());
+ const blob=new Blob(chunks,{type}),ext=/mp4/.test(type)?'m4a':'webm',name='memo-'+new Date().toISOString().replace(/[-:T]/g,'').slice(0,14)+'.'+ext,path='inbox/audio/'+name,peaks=lv.slice();
+ const card=add('bot');card.className='m bot memo';const pl=el('button','pl','▶');const bx=el('div','bars');bars(bx,peaks,36,0);bx.style.flex='1';const tt=el('span','hint',fmt(dur));const meta=el('div','meta');
+ card.append(pl,bx,tt,meta);const url=URL.createObjectURL(blob);let au=null;
+ pl.onclick=()=>{if(!au){au=new Audio(url);au.ontimeupdate=()=>bars(bx,peaks,36,Math.round(36*au.currentTime/(au.duration||dur)));au.onended=()=>{pl.textContent='▶';bars(bx,peaks,36,0)}}if(au.paused){au.play();pl.textContent='❚❚'}else{au.pause();pl.textContent='▶'}};
+ const share=async()=>{try{const f=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else add('sys','Teilen nicht verfügbar.')}catch(e){}};
+ const save=async()=>{meta.textContent='speichere ...';try{const fr=new FileReader();const b64=await new Promise((ok,no)=>{fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)});const r=await P('/api/blob',{path,b64});if(r.error)throw new Error(r.error);meta.textContent='';meta.append(el('b','','✓ gespeichert'),' '+path+' · '+Math.round(blob.size/1024)+' KB');LOG('Memo gespeichert: '+path)}catch(e){meta.textContent='';meta.append(el('b','x','✕ nicht gespeichert (Server aus) '),el('button','','ERNEUT',save),' ',el('button','','TEILEN / SICHERN',share))}};
+ save()}
+function openChats(){sheet('CHATS',async b=>{b.append(el('button','go','NEUER CHAT',()=>{hist=[];$('#log').textContent='';add('sys','Neuer Chat.');$('#shx').click()}));
+ const pre=el('pre','o','');pre.style.maxHeight='55vh';const t=(await fs.list()).filter(x=>x.path.startsWith('sessions/')).reverse();
+ if(!t.length)b.append(el('div','hint','Noch keine Protokolle.'));t.forEach(x=>b.append(el('div','it',x.path.replace('sessions/','')+'  ('+x.size+' B)',async()=>{pre.textContent=(await fs.read(x.path))||''})));b.append(pre)})}
+function openMem(){sheet('GEDÄCHTNIS',b=>{const ta=el('textarea','big');ta.value=S.mem||'';b.append(el('div','hint','Die letzten 1000 Zeichen gehen bei jeder Antwort mit. Offline wird lokal gespeichert und später synchronisiert.'),ta,
+ el('button','go','SPEICHERN',async()=>{S.mem=ta.value;await fs.write('MEMORY.md',S.mem);chips();add('sys','Gedächtnis gespeichert.');$('#shx').click()}))})}
+function openFiles(){sheet('DATEIEN',async b=>{const list=el('div'),ed=el('textarea','big'),out=el('pre','o',''),nm=el('div','hint',''),bt=el('div');ed.style.minHeight='28vh';bt.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:8px 0';
+ const load=async()=>{list.textContent='';(await fs.list()).forEach(x=>{const r=el('div','it'+(x.path===cur?' sel':''));r.append(el('span','',x.path),el('small','',x.size+' B'));r.onclick=()=>open(x.path);list.append(r)});if(!S.api)list.append(el('div','hint','Server aus: nur lokale Dateien. Sie werden beim nächsten Start synchronisiert.'))};
+ const open=async p=>{cur=p;nm.textContent=p;out.textContent='';ed.value=(await fs.read(p))||'';load()};
+ const sv=async()=>{if(!cur)return;await fs.write(cur,ed.value);out.textContent='gespeichert: '+cur;load()};
+ bt.append(el('button','','NEU',async()=>{const n=prompt('Dateiname (z.B. projekte/idee.md)');if(!n)return;await fs.write(n,'');open(n)}),el('button','','SPEICHERN',sv),
+ el('button','','AUSFÜHREN',async()=>{if(!/\.py$/.test(cur))return;if(!S.api){out.textContent='Ausführen braucht den Server (a-Shell).';return}await sv();if(!confirm('Skript '+cur+' ausführen? Es läuft mit den Rechten von a-Shell.'))return;const r=await P('/api/run',{path:cur,timeout:20});out.textContent='['+r.status+'] '+(r.output||r.error||'(keine Ausgabe)');hist.push({role:'user',content:'[Ausfuehrung von '+cur+' - '+r.status+'] '+(r.output||'').slice(0,1200)})}),
+ el('button','','LÖSCHEN',async()=>{if(cur&&confirm(cur+' löschen?')){await fs.del(cur);cur='';ed.value='';load()}}),
+ el('button','','EXPORT',async()=>{if(!S.api){out.textContent='Export braucht den Server.';return}const r=await P('/api/export',{});out.textContent='Export: '+(r.path||r.error)+' ('+Math.round((r.size||0)/1024)+' KB)';load()}));
+ b.append(list,bt,nm,ed,out);load()})}
+function tog(b,label,get,set){const r=el('div','tg');r.append(el('span','',label));const x=el('button',get()?'on':'',get()?'AN':'AUS');x.onclick=()=>{set(!get());x.textContent=get()?'AN':'AUS';x.className=get()?'on':''};r.append(x);b.append(r)}
+function sel(b,label,opts,val,fn){const r=el('div','tg');r.append(el('span','',label));const s=el('select');opts.forEach(n=>{const o=el('option','',String(n));o.value=n;if(n==val)o.selected=true;s.append(o)});s.onchange=()=>fn(+s.value);r.append(s);b.append(r)}
+function setBg(u){const i=new Image();i.onload=()=>{$('#bg').style.backgroundImage='url('+u+')'};i.src=u}
+function openSet(){sheet('EINSTELLUNGEN',b=>{
+ tog(b,'Ton (Antworten vorlesen)',()=>S.tone,v=>tone(v));
+ tog(b,'Diktat sendet sofort',()=>S.auto,v=>{S.auto=v;localStorage.bbAuto=v?'1':'0'});
+ tog(b,'Modell automatisch laden',()=>S.aload,v=>{S.aload=v;localStorage.bbLoad=v?'1':'0'});
+ sel(b,'Kontext (Token, Neustart)',[1024,1536,2048,3072],S.ctx,v=>{S.ctx=v;localStorage.bbCtx=v});
+ sel(b,'Rechenkerne (Threads, Neustart)',[2,3,4,5,6],S.thr,v=>{S.thr=v;localStorage.bbThr=v});
+ b.append(el('h4','','HINTERGRUNDFOTO'));const fi=el('input');fi.type='file';fi.accept='image/*';fi.style.cssText='color:#ccc;max-width:100%';
+ fi.onchange=()=>{const f=fi.files[0];if(!f)return;const im=new Image();im.onload=async()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',.82);try{localStorage.bbBg=d}catch(e){LOG('Bild zu gross fuer Speicher')}setBg(d);if(S.api){try{await P('/api/bg',{b64:d.split(',')[1]})}catch(e){}}};im.src=URL.createObjectURL(f)};b.append(fi);
+ const st=el('div','hint','');b.append(el('h4','','SERVER (a-Shell)'),el('button','','SERVER TESTEN',async()=>{await ping();st.textContent=S.api?'Server erreichbar.':'Nicht erreichbar. In a-Shell: python3 bumblebee_start.py'}),st);
+ const dg=el('pre','o','');b.append(el('h4','','DIAGNOSE'),el('button','','DIAGNOSE ANZEIGEN',async()=>{let s={seite:{version:5,isolated:crossOriginIsolated,sprache:!!SR,webgpu:!!navigator.gpu,ram_gb:navigator.deviceMemory||'?',modell:S.model,bereit:S.ready,budget:S.budget,gesperrt:bad(),origin:location.origin}};if(S.api){try{s.server=await J('/api/diag')}catch(e){}}dg.textContent=JSON.stringify(s,null,1)}),dg);
+ b.append(el('h4','','OFFLINE-CACHE'),el('button','','CACHE & SERVICE WORKER LÖSCHEN',async()=>{const r=await navigator.serviceWorker.getRegistrations();for(const x of r)await x.unregister();for(const k of await caches.keys())await caches.delete(k);location.reload()}));
+ b.append(el('h4','','LOG'),el('pre','o',LOGS.slice(-20).join('\n')||'(leer)'))})}
+document.querySelectorAll('nav button').forEach(x=>x.onclick=()=>({model:openModel,chats:openChats,files:openFiles,mem:openMem,set:openSet})[x.dataset.s]());
+setBg(localStorage.bbBg||'/web/bg.jpg');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(()=>LOG('SW aktiv')).catch(e=>LOG('SW: '+e.message));
+(async()=>{chips();LOG('Start v5 | '+location.origin+' | isolated='+crossOriginIsolated+' | SR='+!!SR+' | gpu='+!!navigator.gpu);
+ if(S.crash)add('err',S.crash);
+ const c=localStorage.bbMem;if(c)S.mem=c;await ping();await loadMem();localStorage.bbMem=S.mem;
+ add('sys',S.api?'Bumblebee v5 · Server verbunden. Modell wird geladen ...':'Bumblebee v5 · Server aus (Chat läuft trotzdem). Modell wird geladen ...');
+ initModel();setInterval(ping,5000)})();
+</script></body></html>
