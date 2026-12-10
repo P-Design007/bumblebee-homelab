@@ -1,0 +1,39 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000"><title>Bumblebee Browser</title>
+<style>
+:root{--a:#ffb000;--g:#6bff9e;--c:#5fd7ff;--r:#ff6b5a;--d:#8a8a80;--m:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:#e8e6dc;font:14px/1.45 var(--m)}body{display:flex;flex-direction:column;height:100dvh}
+#bar{padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;border-bottom:1px solid #2a2a22;display:flex;gap:6px;align-items:center}
+button{font:600 12px var(--m);color:var(--a);background:#0c0c08;border:1px solid #4a3c10;border-radius:6px;padding:7px 9px;white-space:nowrap}button.on{background:var(--a);color:#000}button:active{background:var(--a);color:#000}
+#u{flex:1;min-width:0;background:#0c0c08;border:1px solid #4a3c10;border-radius:6px;color:#fff;font:inherit;padding:7px;outline:0}
+#tools{display:flex;gap:6px;padding:6px 8px;border-bottom:1px solid #1d1d18;overflow-x:auto;align-items:center}#st{color:var(--d);font-size:12px;white-space:nowrap}
+#v{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}#r{padding:10px 12px;white-space:pre-wrap;word-break:break-word}#f{width:100%;height:100%;border:0;background:#fff;display:none}
+.t{color:var(--a);font-weight:700;margin-bottom:6px}.lk{color:var(--c);padding:4px 0;border-bottom:1px solid #15150f}.lk small{color:var(--d);display:block;overflow:hidden;text-overflow:ellipsis}.e{color:var(--r)}.o{color:var(--g)}
+</style></head><body>
+<div id="bar"><button id="bk">‹</button><button id="fw">›</button><input id="u" placeholder="Adresse oder Suchbegriff" autocapitalize="off" autocorrect="off" spellcheck="false"><button id="go">GO</button></div>
+<div id="tools"><button id="m1" class="on">LESEN</button><button id="m2">SEITE</button><button id="sv">SPEICHERN</button><button id="rl">⟳</button><span id="st">isoliert · kein Zugriff auf HomeLab</span></div>
+<div id="v"><div id="r">Bumblebee Browser · lokal im Safari. Seiten laufen isoliert (Sandbox, eigener Ursprung). Adresse oder Suchbegriff eingeben.</div><iframe id="f" sandbox="allow-scripts allow-forms allow-popups allow-modals"></iframe></div>
+<script>
+const $=s=>document.querySelector(s);let H=[],I=-1,mode='r',cur=null;
+const allow=()=>{try{return JSON.parse(localStorage.bbAllow||'[]')}catch(e){return[]}};
+function ok(u){const h=new URL(u).hostname;if(allow().includes(h))return true;if(!confirm(h+' laden? Die Seite läuft isoliert und hat keinen Zugriff auf HomeLab, Mikrofon, Kamera oder Standort.'))return false;localStorage.bbAllow=JSON.stringify(allow().concat(h));return true}
+const st=t=>$('#st').textContent=t;
+function norm(q){q=q.trim();if(/^https?:\/\//i.test(q))return{u:q};if(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(q))return{u:'https://'+q};return{q}}
+async function J(p){const r=await fetch(p);return r.json()}
+function show(h){$('#r').style.display='block';$('#f').style.display='none';$('#r').textContent='';$('#r').append(h)}
+function el(t,c,x,fn){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;if(fn)e.onclick=fn;return e}
+async function go(q,push=true){
+ const n=norm(q);$('#u').value=q;
+ if(n.q){st('suche ...');const r=await J('/search?q='+encodeURIComponent(n.q));const d=el('div');if(!r.ok){d.append(el('div','e',r.error))}else{d.append(el('div','t','Suche: '+n.q+' ('+r.engine+')'));r.results.forEach(x=>{const a=el('div','lk',x.title,()=>go(x.url));a.append(el('small','',x.url+(x.snippet?' · '+x.snippet.slice(0,100):'')));d.append(a)})}show(d);cur=null;st('fertig');return}
+ if(!ok(n.u))return;if(push){H=H.slice(0,I+1);H.push(q);I=H.length-1}cur=n.u;
+ if(mode==='f'){const o=location.hostname==='localhost'?'127.0.0.1':'localhost';const f=$('#f');f.src=location.protocol+'//'+o+':'+location.port+'/p?u='+encodeURIComponent(n.u);$('#r').style.display='none';f.style.display='block';st('Seite (isoliert)');return}
+ st('lade ...');const r=await J('/fetch?url='+encodeURIComponent(n.u));const d=el('div');
+ if(!r.ok){d.append(el('div','e',r.error||'Fehler'));st('Fehler')}else{cur=r;cur.u=n.u;d.append(el('div','t',r.title||r.final));d.append(el('div','',r.text));if(r.links.length){d.append(el('div','t','\nLinks'));r.links.forEach((l,i)=>{const a=el('div','lk','['+(i+1)+'] '+l.t,()=>go(l.u));a.append(el('small','',l.u));d.append(a)})}st(Math.round(r.bytes/1024)+' KB · lesbar')}
+ show(d);$('#v').scrollTop=0}
+window.addEventListener('message',e=>{if(e.source===$('#f').contentWindow&&e.data&&e.data.bbgo)go(e.data.bbgo)});
+function setm(m){mode=m;$('#m1').classList.toggle('on',m==='r');$('#m2').classList.toggle('on',m==='f');if(cur&&H.length)go(H[I],false)}
+$('#m1').onclick=()=>setm('r');$('#m2').onclick=()=>setm('f');
+$('#go').onclick=()=>go($('#u').value);$('#u').addEventListener('keydown',e=>{if(e.key==='Enter')go($('#u').value)});
+$('#bk').onclick=()=>{if(I>0){I--;go(H[I],false)}};$('#fw').onclick=()=>{if(I<H.length-1){I++;go(H[I],false)}};$('#rl').onclick=()=>{if(H.length)go(H[I],false)};
+$('#sv').onclick=async()=>{if(!H.length)return;let r=cur;if(!r||!r.text){const x=norm(H[I]);if(!x.u)return;r=await J('/fetch?url='+encodeURIComponent(x.u))}
+ const p=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:r.final||r.u,title:r.title,text:r.text})}).then(x=>x.json());st(p.ok?'gespeichert: '+p.path:'Fehler beim Speichern');if(p.ok)alert('Gespeichert in HomeLab/'+p.path+'\nIm Chat: /cat '+p.path)};
+</script></body></html>
