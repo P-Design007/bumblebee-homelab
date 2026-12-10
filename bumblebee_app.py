@@ -1,10 +1,39 @@
-import os,sys,time,threading,socketserver
+import os,sys,time,threading,socket,gc
+from http.server import HTTPServer
 def ib(url):
     print("Eingebauter Browser:",url)
     try:os.system('internalbrowser "%s"'%url)
     except Exception as e:print("internalbrowser fehlgeschlagen:",e)
+def free_port(port):
+    n=0
+    for fd in range(3,512):
+        try:d=os.dup(fd)
+        except OSError:continue
+        hit=False
+        try:
+            s=socket.socket(fileno=d)
+            try:hit=s.getsockname()[1]==port and bool(s.getsockopt(socket.SOL_SOCKET,socket.SO_ACCEPTCONN))
+            except Exception:hit=False
+            s.close()
+        except Exception:
+            try:os.close(d)
+            except OSError:pass
+        if hit:
+            try:
+                z=os.open(os.devnull,os.O_RDONLY);os.dup2(z,fd);os.close(z);n+=1
+            except OSError:pass
+    return n
+def shutdown(D):
+    D.alive=lambda p,*a:True
+    for o in gc.get_objects():
+        try:
+            if isinstance(o,HTTPServer):D._stop(o)
+        except Exception:pass
 def run(L,G,D):
-    socketserver.TCPServer.allow_reuse_address=True
+    for p in (L.PORT,G.PORT):
+        if not D.alive(p):
+            n=free_port(p)
+            if n:print("Alter Server-Socket auf Port %d geschlossen"%p)
     eh=L.H.end_headers
     def end(self):
         self.send_header("Cache-Control","no-store");eh(self)
@@ -36,4 +65,5 @@ def run(L,G,D):
         elif c=="d":D.main()
         elif c in("q","exit"):break
         elif c:print("o, l, b, s, d oder q")
-    print("Beendet.")
+    shutdown(D)
+    print("Server beendet, Ports frei. Neustart: python3 bumblebee_start.py")

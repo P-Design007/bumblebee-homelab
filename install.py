@@ -13,21 +13,20 @@ for n,o in need:print(("OK     " if o else "FEHLT  ")+n)
 if not all(o for n,o in need):print("Installer erneut ausfuehren: python3 install.py");sys.exit(1)
 import bumblebee_lab as L,bumblebee_web as G,bumblebee_diag as D,bumblebee_app as A
 G.protect(L)
-A.run(L,G,D)
+A.run(L,G,D)  # startet D.supervise (Waechter), schliesst alte Sockets, oeffnet den eingebauten Browser
 """
 FALLBACK=b"await (async(u,o)=>{try{return await W.loadModelFromUrl(u,o)}catch(e){const f={'granite-4.0-350m-q4_k_m.gguf':HF1,'llama-3.2-1b-q4_k_m.gguf':HF2}[m.n];if(!f||u===f)throw e;LOG('Lokal gescheitert: '+e.message);pr('s','Server nicht erreichbar, lade von Hugging Face ...');return await W.loadModelFromUrl(f,o)}})("
-print("=== BUMBLEBEE v10 INSTALLER (Live-Chat + Dateirotation + Port-Fix) ===")
+print("=== BUMBLEBEE v10 INSTALLER (Live-Chat, Dateirotation, Socket-Reparatur) ===")
 os.makedirs("web",exist_ok=True)
 for n in ("bumblebee_lab.py","bumblebee_web.py","bumblebee_diag.py","bumblebee_app.py","web/lab.html","web/web.js","web/bbclient.js","web/bbclient.ts","web/chatfix.js","web/livefix.js","web/browser.html","web/sw.js"):
     for v in range(3):
         try:
             d=urllib.request.urlopen(B+n+("?v="+str(int(time.time())) if B.startswith("http") else ""),timeout=30).read()
             if n=="web/lab.html":
-                d=d.replace(b"BUMBLEBEE v6",b"BUMBLEBEE v10").replace(b"Bumblebee v6",b"Bumblebee v10")
-                if b"/web/web.js" not in d:d=d.replace(b"</body>",b'<script src="/web/web.js"></script></body>')
-                if b"/web/bbclient.js" not in d:d=d.replace(b"</body>",b'<script src="/web/bbclient.js"></script></body>')
-                if b"/web/chatfix.js" not in d:d=d.replace(b"</body>",b'<script src="/web/chatfix.js"></script></body>')
-                if b"/web/livefix.js" not in d:d=d.replace(b"</body>",b'<script src="/web/livefix.js"></script></body>')
+                d=d.replace(b"BUMBLEBEE v6",b"BUMBLEBEE v7").replace(b"Bumblebee v6",b"Bumblebee v7")
+                for s in (b"web",b"bbclient",b"chatfix",b"livefix"):
+                    t=b"/web/"+s+b".js"
+                    if t not in d:d=d.replace(b"</body>",b'<script src="'+t+b'"></script></body>')
                 if b"Hugging Face ..." not in d:d=d.replace(b"await W.loadModelFromUrl(",FALLBACK,1)
             open(n,"wb").write(d);print("geladen:",n,len(d),"Bytes");break
         except Exception as e:
@@ -52,7 +51,7 @@ for n in sorted(os.listdir("web")):
     try:mv(os.path.join("web",n),os.path.join(A,"web"))
     except Exception as e:print("  uebersprungen",n,str(e)[:50])
 print("Verschoben:",len(moved),"Eintraege" if moved else "- Ordner war schon sauber")
-open("README.md","w",encoding="utf-8").write("# BumblebeeInbox\nStart: python3 bumblebee_start.py   Diagnose: python3 bumblebee_diag.py\n")
+open("README.md","w",encoding="utf-8").write("# BumblebeeInbox\nStart: python3 bumblebee_start.py   Diagnose: python3 bumblebee_diag.py\nIm Start: o Chat, l Live-Chat, b Web-Browser, s Status, d Diagnose, q Ende\n")
 print("\n-- Modell --")
 for n,u,mn in M:
     if os.path.exists(n) and os.path.getsize(n)>mn:print("vorhanden:",n,"%d MB"%(os.path.getsize(n)>>20));continue
