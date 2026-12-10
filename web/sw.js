@@ -1,5 +1,5 @@
-const V='bb-v5';
-const SHELL=['/','/web/lab.html','/web/marked.js','/web/bg.jpg'];
+const V='bb-v9';
+const SHELL=['/','/web/lab.html','/web/web.js','/web/bbclient.js','/web/marked.js','/web/bg.jpg'];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const c=await caches.open(V);let l=[];try{l=await (await fetch('/api/esm',{cache:'no-store'})).json()}catch(x){}
 for(const u of SHELL.concat(l)){try{const r=await fetch(u,{cache:'no-store'});if(r.ok)await c.put(u,r)}catch(x){}}
 self.skipWaiting()})())});

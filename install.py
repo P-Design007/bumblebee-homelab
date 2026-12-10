@@ -7,24 +7,25 @@ if PLUS:M.append(("llama-3.2-1b-q4_k_m.gguf","https://huggingface.co/bartowski/L
 KEEPM={"granite-4.0-350m-q4_k_m.gguf","llama-3.2-1b-q4_k_m.gguf"}
 START="""import os,sys,glob
 sys.path.insert(0,os.getcwd())
-print("=== BUMBLEBEE v8 START ===")
+print("=== BUMBLEBEE v9 START ===")
 need=[("web/lab.html",os.path.exists("web/lab.html")),("web/browser.html",os.path.exists("web/browser.html")),("wllama (web/esm)",bool(glob.glob("web/esm/**/*.wasm",recursive=True)) and bool(glob.glob("web/esm/index*.js")))]
 for n,o in need:print(("OK     " if o else "FEHLT  ")+n)
 if not all(o for n,o in need):print("Installer erneut ausfuehren: python3 install.py");sys.exit(1)
-import bumblebee_lab as L,bumblebee_web as G,bumblebee_diag as D
+import bumblebee_lab as L,bumblebee_web as G,bumblebee_diag as D,bumblebee_app as A
 G.protect(L)
-D.supervise(L,G)
+A.run(L,G,D)  # startet D.supervise (Waechter) und oeffnet den eingebauten a-Shell-Browser
 """
 FALLBACK=b"await (async(u,o)=>{try{return await W.loadModelFromUrl(u,o)}catch(e){const f={'granite-4.0-350m-q4_k_m.gguf':HF1,'llama-3.2-1b-q4_k_m.gguf':HF2}[m.n];if(!f||u===f)throw e;LOG('Lokal gescheitert: '+e.message);pr('s','Server nicht erreichbar, lade von Hugging Face ...');return await W.loadModelFromUrl(f,o)}})("
-print("=== BUMBLEBEE v8 INSTALLER (Hermes-CLI + Browser + Waechter) ===")
+print("=== BUMBLEBEE v9 INSTALLER (eingebauter Browser + Waechter) ===")
 os.makedirs("web",exist_ok=True)
-for n in ("bumblebee_lab.py","bumblebee_web.py","bumblebee_diag.py","web/lab.html","web/web.js","web/browser.html","web/sw.js"):
+for n in ("bumblebee_lab.py","bumblebee_web.py","bumblebee_diag.py","bumblebee_app.py","web/lab.html","web/web.js","web/bbclient.js","web/bbclient.ts","web/browser.html","web/sw.js"):
     for v in range(3):
         try:
             d=urllib.request.urlopen(B+n+("?v="+str(int(time.time())) if B.startswith("http") else ""),timeout=30).read()
             if n=="web/lab.html":
                 d=d.replace(b"BUMBLEBEE v6",b"BUMBLEBEE v7").replace(b"Bumblebee v6",b"Bumblebee v7")
-                if b"web.js" not in d:d=d.replace(b"</body>",b'<script src="/web/web.js"></script></body>')
+                if b"/web/web.js" not in d:d=d.replace(b"</body>",b'<script src="/web/web.js"></script></body>')
+                if b"/web/bbclient.js" not in d:d=d.replace(b"</body>",b'<script src="/web/bbclient.js"></script></body>')
                 if b"Hugging Face ..." not in d:d=d.replace(b"await W.loadModelFromUrl(",FALLBACK,1)
             open(n,"wb").write(d);print("geladen:",n,len(d),"Bytes");break
         except Exception as e:
@@ -32,8 +33,8 @@ for n in ("bumblebee_lab.py","bumblebee_web.py","bumblebee_diag.py","web/lab.htm
             if v==2:sys.exit("Download fehlgeschlagen: "+n+" (Internet an?)")
 open("bumblebee_start.py","w",encoding="utf-8").write(START)
 print("\n-- Aufraeumen (nichts wird geloescht, alles kommt nach _archiv) --")
-ROOTKEEP={"bumblebee_lab.py","bumblebee_web.py","bumblebee_diag.py","bumblebee_start.py","install.py","web","HomeLab","_archiv","README.md"}
-WEBKEEP={"lab.html","web.js","browser.html","sw.js","esm"}
+ROOTKEEP={"bumblebee_lab.py","bumblebee_web.py","bumblebee_diag.py","bumblebee_app.py","bumblebee_start.py","install.py","web","HomeLab","_archiv","README.md"}
+WEBKEEP={"lab.html","web.js","bbclient.js","bbclient.ts","browser.html","sw.js","esm"}
 A=os.path.join("_archiv",time.strftime("%Y%m%d-%H%M"));moved=[]
 def mv(src,dd):
     os.makedirs(dd,exist_ok=True);d=os.path.join(dd,os.path.basename(src))
@@ -49,7 +50,7 @@ for n in sorted(os.listdir("web")):
     try:mv(os.path.join("web",n),os.path.join(A,"web"))
     except Exception as e:print("  uebersprungen",n,str(e)[:50])
 print("Verschoben:",len(moved),"Eintraege" if moved else "- Ordner war schon sauber")
-open("README.md","w",encoding="utf-8").write("# BumblebeeInbox\nbumblebee_lab.py = Server (31416), bumblebee_web.py = Web-Gateway und Browser (31417), bumblebee_diag.py = Diagnose und Waechter, bumblebee_start.py = Start, web/ = Seiten, *.gguf = Modelle, HomeLab/ = Arbeitsordner, _archiv/ = Altes (loeschbar).\nStart: python3 bumblebee_start.py   Diagnose: python3 bumblebee_diag.py\n")
+open("README.md","w",encoding="utf-8").write("# BumblebeeInbox\nbumblebee_lab.py = Server (31416), bumblebee_web.py = Web-Gateway und Browser (31417), bumblebee_app.py = Start im eingebauten a-Shell-Browser, bumblebee_diag.py = Diagnose und Waechter, bumblebee_start.py = Start, web/ = Seiten (bbclient.ts = TypeScript-Quelle, bbclient.js = daraus erzeugt), *.gguf = Modelle, HomeLab/ = Arbeitsordner, _archiv/ = Altes (loeschbar).\nStart: python3 bumblebee_start.py   Diagnose: python3 bumblebee_diag.py\n")
 print("\n-- Modell --")
 for n,u,mn in M:
     if os.path.exists(n) and os.path.getsize(n)>mn:print("vorhanden:",n,"%d MB"%(os.path.getsize(n)>>20));continue
@@ -66,5 +67,5 @@ if not (glob.glob("web/esm/**/*.wasm",recursive=True) and glob.glob("web/esm/ind
 print("\n-- Diagnose und Selbsttest --")
 sys.path.insert(0,os.getcwd());import bumblebee_diag as D
 D.main(True)
-print("\nStarte Server mit Waechter ...")
+print("\nStarte Server mit Waechter und eingebautem Browser ...")
 exec(compile(open("bumblebee_start.py",encoding="utf-8").read(),"bumblebee_start.py","exec"))
