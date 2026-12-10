@@ -1,149 +1,223 @@
-<!doctype html><html lang='de'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name='theme-color' content='#000000'><meta name='apple-mobile-web-app-capable' content='yes'><meta name='apple-mobile-web-app-status-bar-style' content='black'><link rel='manifest' href='manifest.webmanifest'><title>Bumblebee</title>
+<!doctype html><html lang='de'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name='theme-color' content='#000000'><meta name='apple-mobile-web-app-capable' content='yes'><meta name='apple-mobile-web-app-status-bar-style' content='black'><link rel='manifest' href='manifest.webmanifest'><title>Bumblebee Lab</title>
 <style>
-:root{--a:#ffb000;--g:#6bff9e;--r:#ff6b5a;--d:#8a8a80;--t:#e8e6dc;--m:ui-monospace,"SF Mono",Menlo,monospace}
+:root{--a:#ffb000;--g:#6bff9e;--r:#ff6b5a;--d:#8a8a80;--t:#e8e6dc;--bg:#070705;--card:#12120e;--border:#26241a;--m:ui-monospace,"SF Mono",Menlo,monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:var(--t);font:14px/1.45 var(--m)}
 body{display:flex;flex-direction:column;height:100dvh}
-#top{padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;color:var(--a);font-size:12px;display:flex;justify-content:space-between;gap:8px;white-space:nowrap;overflow:hidden}
-#bar{height:3px;background:#1d1d18}#bar i{display:block;height:100%;width:0;background:var(--a);transition:width .2s}
-#log{flex:1;overflow:auto;padding:8px 12px;-webkit-overflow-scrolling:touch}
+#top{padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;color:var(--a);font-size:12px;display:flex;justify-content:space-between;gap:8px;white-space:nowrap;overflow:hidden;border-bottom:1px solid var(--border)}
+#bar{height:3px;background:#181814}#bar i{display:block;height:100%;width:0;background:var(--a);transition:width .2s}
+#log{flex:1;overflow:auto;padding:10px 12px;-webkit-overflow-scrolling:touch}
 .m{white-space:pre-wrap;word-break:break-word;margin:6px 0}
-.u{color:var(--a)}.u::before{content:'› '}.a::before{content:'⬢ ';color:var(--a)}
-.s{color:var(--d)}.e{color:var(--r)}.o{color:var(--g)}
-pre{background:#0c0c08;border:1px solid #2a2a22;border-radius:6px;padding:8px;overflow:auto;margin:6px 0;white-space:pre}
-button{font:600 12px var(--m);color:var(--a);background:#0c0c08;border:1px solid #4a3c10;border-radius:6px;padding:7px 10px;margin:2px 4px 2px 0;white-space:nowrap;touch-action:manipulation}
+.u{color:var(--a);font-weight:600}.u::before{content:'› '}.a::before{content:'⬢ ';color:var(--a)}
+.s{color:var(--d);font-size:12px}.e{color:var(--r)}.o{color:var(--g)}
+.action-box{background:var(--card);border:1px solid var(--border);border-left:3px solid var(--a);padding:8px 10px;border-radius:4px;margin:8px 0;font-size:13px}
+.action-title{color:var(--a);font-weight:600;margin-bottom:4px}
+pre{background:#0c0c08;border:1px solid var(--border);border-radius:6px;padding:8px;overflow:auto;margin:6px 0;white-space:pre}
+button{font:600 12px var(--m);color:var(--a);background:var(--card);border:1px solid #4a3c10;border-radius:6px;padding:7px 10px;margin:2px 4px 2px 0;white-space:nowrap;touch-action:manipulation}
 button:active{background:var(--a);color:#000}
-#keys{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;border-top:1px solid #1d1d18}
-#f{display:flex;align-items:flex-end;gap:8px;padding:6px 12px calc(env(safe-area-inset-bottom) + 8px);border-top:1px solid #2a2a22}
+button.primary{background:var(--a);color:#000;border-color:var(--a)}
+button.danger{border-color:#6e2020;color:var(--r)}
+#keys{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;border-top:1px solid var(--border)}
+#f{display:flex;align-items:flex-end;gap:8px;padding:6px 12px calc(env(safe-area-inset-bottom) + 8px);border-top:1px solid var(--border)}
 #pr{color:var(--a);padding-bottom:6px}
 #in{flex:1;background:transparent;border:0;outline:0;resize:none;color:#fff;font:inherit;font-size:16px;max-height:30vh;caret-color:var(--a)}
-#pn{position:fixed;inset:0;background:#000;z-index:9;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 8px)}
-#ph{display:flex;justify-content:space-between;align-items:center;color:var(--a);margin-bottom:8px}
+#pn{position:fixed;inset:0;background:rgba(0,0,0,0.98);z-index:9;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 8px)}
+#ph{display:flex;justify-content:space-between;align-items:center;color:var(--a);margin-bottom:12px;border-bottom:1px solid var(--border);padding-bottom:8px}
 #pb{flex:1;overflow:auto}
-.row{border-bottom:1px solid #1d1d18;padding:6px 0}
-textarea.big,input[type=text],select{width:100%;background:#0c0c08;color:#fff;border:1px solid #2a2a22;border-radius:6px;padding:8px;font:inherit;font-size:16px;margin:4px 0 10px}
-textarea.big{height:50vh}
-label{color:var(--d);font-size:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px}
+.card.active{border-color:var(--a);box-shadow:0 0 10px rgba(255,176,0,0.15)}
+.card h4{margin:0 0 4px;color:#fff;font-size:14px;display:flex;justify-content:space-between}
+.card p{margin:0 0 8px;color:var(--d);font-size:12px}
+.badge{padding:2px 6px;border-radius:4px;font-size:10px;background:#201e13;color:var(--a)}
+textarea.big,input[type=text],select{width:100%;background:#0c0c08;color:#fff;border:1px solid var(--border);border-radius:6px;padding:8px;font:inherit;font-size:15px;margin:4px 0 10px}
+textarea.big{height:40vh}
+label{color:var(--d);font-size:12px;display:block;margin-top:6px}
 </style></head><body>
 <div id='top'><span id='st'></span><span id='st2'></span></div><div id='bar'><i></i></div>
 <div id='log'></div>
-<div id='keys'><button id='kl'>MODELL LADEN</button><button id='kd'>DATEIEN</button><button id='km'>GEDÄCHTNIS</button><button id='kc'>KOMPRIMIEREN</button><button id='kn'>NEUER CHAT</button><button id='ke'>EINSTELLUNGEN</button></div>
-<form id='f'><span id='pr'>›</span><textarea id='in' rows='1' placeholder='Nachricht' autocapitalize='off' spellcheck='false'></textarea><button id='go'>⏎</button></form>
+<div id='keys'><button id='km' class='primary'>MODELLE</button><button id='kd'>DATEIEN</button><button id='kmem'>GEDÄCHTNIS</button><button id='kc'>KOMPRIMIEREN</button><button id='kn'>NEU</button><button id='ke'>EINSTELLUNGEN</button></div>
+<form id='f'><span id='pr'>›</span><textarea id='in' rows='1' placeholder='Nachricht / Befehl an das Modell...' autocapitalize='off' spellcheck='false'></textarea><button id='go'>⏎</button></form>
 <div id='pn' hidden><div id='ph'><b id='pt'></b><button id='px'>SCHLIESSEN</button></div><div id='pb'></div></div>
 <script type='module'>
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
 const $=s=>document.querySelector(s),NL=String.fromCharCode(10),FENCE='`'.repeat(3);
 const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
-const CAT=[
- {n:'Qwen 2.5 Coder 0.5B (Code-Spezialist, leicht)',mb:398,u:'https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-0.5B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
- {n:'Qwen 2.5 Coder 1.5B (starker Coder, Empfehlung)',mb:986,u:'https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
- {n:'SmolLM2 1.7B Instruct (grosse Logik)',mb:1060,u:'https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
- {n:'Qwen 2.5 0.5B Chat (Allrounder, Deutsch)',mb:398,u:'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
- {n:'Llama 3.2 1B Instruct (Meta)',mb:808,u:'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf',tpl:'llama3'}
+const PRESET_MODELS=[
+ {id:'qwen-coder-0.5b',n:'Qwen 2.5 Coder 0.5B Instruct',desc:'Code-Spezialist, leicht & rasant, kein Absturzrisiko',mb:398,u:'https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-0.5B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
+ {id:'qwen-coder-1.5b',n:'Qwen 2.5 Coder 1.5B Instruct',desc:'Starker Coding-Allrounder für Python/JS/Swift (Empfehlung)',mb:986,u:'https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
+ {id:'smollm2-1.7b',n:'SmolLM2 1.7B Instruct',desc:'Hervorragende Logik & Argumentation',mb:1060,u:'https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
+ {id:'llama32-1b',n:'Llama 3.2 1B Instruct',desc:'Offizielles Meta-Modell',mb:808,u:'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf',tpl:'llama3'}
 ];
-const S=Object.assign({model:0,ctx:2048,maxTok:350,temp:0.2,custom:'',customTpl:'auto',sys:'Du bist ein praeziser Programmier-Assistent auf einem iPhone 13 Pro. Schreibe sauberen, funktionierenden Code und erklaere kurz auf Deutsch.'},LS('bb',{}));
-const PROTO='Dateien und Gedaechtnis: Schreibe in einer eigenen Zeile @@datei NAME, danach den Code, danach @@ende. Fuer Notizen @@merken TEXT.';
-const db=new Promise((ok,no)=>{const r=indexedDB.open('bb',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files',{keyPath:'path'});r.result.createObjectStore('kv')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const S=Object.assign({curUrl:PRESET_MODELS[0].u,curName:PRESET_MODELS[0].n,curTpl:'chatml',ctx:2048,maxTok:350,temp:0.2,autoExec:true,sys:'Du bist Bumblebee, ein autonomer lokaler KI-Entwickler auf einem iPhone. Du hast vollen Zugriff auf den virtuellen Workspace. Antworte auf Deutsch.'},LS('bb_v2',{}));
+const SYS_PROMPT_TOOLS=`
+Du hast volle Autonomie, um Dateien im Arbeitsbereich zu verwalten und Notizen zu fuehren.
+Schreibe Code und Befehle in speziellen Bloecken:
+- Neue/aktualisierte Datei anlegen:
+@@datei DATEINAME
+... Code / Dateiinhalt ...
+@@ende
+- Aus dem Gedaechtnis dauerhaft merken:
+@@merken FAKT
+- Datei loeschen:
+@@loeschen DATEINAME
+
+Nutze diese Bloecke immer dann, wenn der Nutzer dich bittet, ein Skript zu schreiben, eine Datei zu erstellen, ein Refactoring durchzufuehren oder Erinnerungen zu speichern.`;
+
+const db=new Promise((ok,no)=>{const r=indexedDB.open('bb_lab',2);r.onupgradeneeded=()=>{r.result.createObjectStore('files',{keyPath:'path'});r.result.createObjectStore('kv');r.result.createObjectStore('custom_models',{keyPath:'u'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(st,mode,fn)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction(st,mode),r=fn(t.objectStore(st));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
 const F={list:()=>tx('files','readonly',s=>s.getAll()),get:p=>tx('files','readonly',s=>s.get(p)),put:(p,c)=>tx('files','readwrite',s=>s.put({path:p,content:c,t:Date.now()})),del:p=>tx('files','readwrite',s=>s.delete(p))};
 const K={get:k=>tx('kv','readonly',s=>s.get(k)),set:(k,v)=>tx('kv','readwrite',s=>s.put(v,k))};
-let W=null,ready=false,busy=false,abort=null,hist=[],used=0,loadPct=0;const TC=new Map();
-const mname=()=>S.custom?'Eigenes Modell':CAT[S.model].n.split(' (')[0];
-async function status(){let q='';try{const e=await navigator.storage.estimate();q=' · '+Math.round(e.usage/1048576)+' MB'}catch(x){}const n=((await F.list())||[]).length;$('#st').textContent='⬢ '+mname()+(ready?' ●':loadPct?' '+loadPct+'%':' ○');$('#st2').textContent='ctx '+used+'/'+S.ctx+' · '+n+' Dateien'+q;$('#bar i').style.width=Math.min(100,used/S.ctx*100)+'%'}
-const btn=(t,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=fn;return b};
+const MStore={list:()=>tx('custom_models','readonly',s=>s.getAll()),put:m=>tx('custom_models','readwrite',s=>s.put(m)),del:u=>tx('custom_models','readwrite',s=>s.delete(u))};
+
+let W=null,MM=null,ready=false,busy=false,abort=null,hist=[],used=0,loadPct=0;const TC=new Map();
+async function status(){let q='';try{const e=await navigator.storage.estimate();q=' · '+Math.round(e.usage/1048576)+' MB belegt'}catch(x){}const n=((await F.list())||[]).length;$('#st').textContent='⬢ '+S.curName.split(' ')[0]+(ready?' ●':loadPct?' '+loadPct+'%':' ○');$('#st2').textContent='ctx '+used+'/'+S.ctx+' · '+n+' Dateien'+q;$('#bar i').style.width=Math.min(100,used/S.ctx*100)+'%'}
+const btn=(t,fn,cls='')=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cls;b.onclick=fn;return b};
 const el=(tag,txt,cls)=>{const d=document.createElement(tag);if(txt)d.textContent=txt;if(cls)d.className=cls;return d};
 function add(cls,text){const d=el('div',text,'m '+cls);$('#log').appendChild(d);$('#log').scrollTop=1e9;return d}
 function panel(t,nodes){$('#pt').textContent=t;const b=$('#pb');b.textContent='';nodes.forEach(n=>b.appendChild(n));$('#pn').hidden=false}
 $('#px').onclick=()=>{$('#pn').hidden=true;status()};
-const EXT={python:'py',py:'py',javascript:'js',js:'js',html:'html',css:'css',json:'json',markdown:'md',md:'md',bash:'sh',sh:'sh',swift:'swift',ts:'ts'};
-async function saveCode(lang,code){const name=prompt('Dateiname:','datei.'+(EXT[lang.toLowerCase()]||'txt'));if(!name||!name.trim())return;await F.put(name.trim(),code);add('o','✓ gespeichert: '+name.trim());status()}
-function render(box,text){box.textContent='';text.split(FENCE).forEach((p,i)=>{if(i%2===0){if(p)box.appendChild(document.createTextNode(p))}else{const nl=p.indexOf(NL),lang=nl<0?'':p.slice(0,nl).trim(),code=nl<0?p:p.slice(nl+1);box.appendChild(el('pre',code));box.appendChild(btn('SPEICHERN',()=>saveCode(lang,code)))}})}
-function marks(text){const out=[];let cur=null;for(const l of text.split(NL)){if(cur){if(l.trim()==='@@ende'){out.push(cur);cur=null}else cur.body.push(l)}else if(l.startsWith('@@datei ')){cur={k:'datei',name:l.slice(8).trim(),body:[]}}else if(l.startsWith('@@merken ')){out.push({k:'merken',text:l.slice(9).trim()})}}return out}
-async function remember(t){const m=(await K.get('memory'))||'';await K.set('memory',m+'- '+new Date().toISOString().slice(0,10)+': '+t+NL)}
-function chips(box,text){marks(text).forEach(m=>{if(m.k==='datei'&&m.name)box.appendChild(btn('DATEI SPEICHERN: '+m.name,async()=>{await F.put(m.name,m.body.join(NL));add('o','✓ gespeichert: '+m.name);status()}));if(m.k==='merken'&&m.text)box.appendChild(btn('MERKEN: '+m.text.slice(0,40),async()=>{await remember(m.text);add('o','✓ gemerkt')}))})}
-async function tk(t){if(TC.has(t))return TC.get(t);const n=(await W.tokenize(t)).length;TC.set(t,n);return n}
+
+async function getWllamaCore(){
+ const mod=await import(CDN+'index.js');
+ const wc=(await import(CDN+'wasm-from-cdn.js')).default;
+ if(!MM&&mod.ModelManager){try{MM=new mod.ModelManager()}catch(e){console.warn('ModelManager init:',e)}}
+ return{mod,wc};
+}
+
+async function getCachedUrls(){
+ if(MM&&MM.getModels){
+  try{
+   const list=await MM.getModels();
+   return new Map(list.map(m=>[m.url,{size:m.size||0,valid:m.status===1}]));
+  }catch(e){}
+ }
+ return new Map();
+}
 
 function formatPrompt(msgs,tpl){
  if(tpl==='chatml'){
-  let out='';
-  for(const m of msgs){out+='<|im_start|>'+m.role+NL+m.content+'<|im_end|>'+NL}
+  let out='';for(const m of msgs){out+='<|im_start|>'+m.role+NL+m.content+'<|im_end|>'+NL}
   return out+'<|im_start|>assistant'+NL;
  }
  if(tpl==='llama3'){
-  let out='<|begin_of_text|>';
-  for(const m of msgs){out+='<|start_header_id|>'+m.role+'<|end_header_id|>'+NL+NL+m.content+'<|eot_id|>'}
+  let out='<|begin_of_text|>';for(const m of msgs){out+='<|start_header_id|>'+m.role+'<|end_header_id|>'+NL+NL+m.content+'<|eot_id|>'}
   return out+'<|start_header_id|>assistant<|end_header_id|>'+NL+NL;
  }
- let out='';
- for(const m of msgs){out+='<|start_of_role|>'+m.role+'<|end_of_role|>'+m.content+'<|end_of_text|>'}
+ let out='';for(const m of msgs){out+='<|start_of_role|>'+m.role+'<|end_of_role|>'+m.content+'<|end_of_text|>'}
  return out+'<|start_of_role|>assistant<|end_of_role|>';
 }
-
 function stopTokens(tpl){
  if(tpl==='chatml')return['<|im_end|>','<|im_start|>','<|endoftext|>'];
  if(tpl==='llama3')return['<|eot_id|>','<|end_of_text|>'];
  return['<|end_of_text|>','<|start_of_role|>'];
 }
+async function tk(t){if(TC.has(t))return TC.get(t);const n=(await W.tokenize(t)).length;TC.set(t,n);return n}
 
-function curTpl(){
- if(S.custom)return S.customTpl||'chatml';
- return CAT[S.model]?.tpl||'chatml';
+async function buildWorkspaceContext(){
+ const files=await F.list();
+ if(!files.length)return'';
+ let out=NL+'Vorhandene Dateien im Arbeitsbereich:'+NL;
+ for(const f of files.slice(-8)){
+  out+=`--- ${f.path} ---${NL}${f.content.slice(0,600)}${f.content.length>600?'\n[... rest gekuerzt]':''}${NL}`;
+ }
+ return out;
 }
 
 async function build(){
  const mem=(await K.get('memory'))||'';
- const sys=S.sys+(mem?NL+NL+'Gedaechtnis:'+NL+mem:'')+NL+NL+PROTO;
+ const ws=await buildWorkspaceContext();
+ const sys=S.sys+SYS_PROMPT_TOOLS+(mem?NL+NL+'Gedaechtnis:'+NL+mem:'')+ws;
  const budget=S.ctx-S.maxTok-32;
  const keep=[];
  for(let i=hist.length-1;i>=0;i--){
   keep.unshift(hist[i]);
-  const p=formatPrompt([{role:'system',content:sys},...keep],curTpl());
+  const p=formatPrompt([{role:'system',content:sys},...keep],S.curTpl);
   const n=await tk(p);
-  if(n>budget){
-   keep.shift();
-   if(!keep.length)throw new Error('Nachricht zu lang fuer ctx '+S.ctx+'. Verkuerze den Text oder erhoehe ctx.');
-   break;
-  }
+  if(n>budget){keep.shift();if(!keep.length)throw new Error('Nachricht zu lang fuer ctx '+S.ctx);break}
  }
  while(keep.length&&keep[0].role!=='user')keep.shift();
  const msgs=[{role:'system',content:sys},...keep];
- const prompt=formatPrompt(msgs,curTpl());
+ const prompt=formatPrompt(msgs,S.curTpl);
  const u=await tk(prompt);
  return{msgs,prompt,used:u,dropped:hist.length-keep.length};
 }
 
+async function parseAndExecuteActions(box,text){
+ const lines=text.split(NL);
+ let curFile=null;
+ for(let i=0;i<lines.length;i++){
+  const l=lines[i];
+  if(curFile){
+   if(l.trim()==='@@ende'){
+    const content=curFile.body.join(NL);
+    const p=curFile.name;
+    if(S.autoExec){
+     await F.put(p,content);
+     const ab=el('div',null,'action-box');
+     ab.appendChild(el('div','⚡ Automatisch gespeichert: '+p,'action-title o'));
+     ab.appendChild(el('div',content.slice(0,100)+(content.length>100?'...':''),'s'));
+     box.appendChild(ab);
+    }else{
+     box.appendChild(btn('DATEI SPEICHERN: '+p,async()=>{await F.put(p,content);add('o','✓ gespeichert: '+p);status()}));
+    }
+    curFile=null;
+   }else curFile.body.push(l);
+  }else if(l.startsWith('@@datei ')){
+   curFile={name:l.slice(8).trim(),body:[]};
+  }else if(l.startsWith('@@merken ')){
+   const fact=l.slice(9).trim();
+   const m=(await K.get('memory'))||'';
+   await K.set('memory',m+'- '+new Date().toISOString().slice(0,10)+': '+fact+NL);
+   const ab=el('div','⚡ Gemerkt: '+fact,'action-box o');
+   box.appendChild(ab);
+  }else if(l.startsWith('@@loeschen ')){
+   const p=l.slice(11).trim();
+   await F.del(p);
+   const ab=el('div','🗑 Datei entfernt: '+p,'action-box e');
+   box.appendChild(ab);
+  }
+ }
+ status();
+}
+
+function render(box,text){
+ box.textContent='';
+ text.split(FENCE).forEach((p,i)=>{
+  if(i%2===0){if(p)box.appendChild(document.createTextNode(p))}
+  else{
+   const nl=p.indexOf(NL),lang=nl<0?'':p.slice(0,nl).trim(),code=nl<0?p:p.slice(nl+1);
+   box.appendChild(el('pre',code));
+   box.appendChild(btn('SPEICHERN',async()=>{
+    const name=prompt('Dateiname:','script.'+(lang||'py'));
+    if(name){await F.put(name.trim(),code);add('o','✓ gespeichert: '+name.trim());status()}
+   }));
+  }
+ });
+}
+
 async function ask(text){
- if(busy)return;
- if(!ready){add('e','Zuerst MODELL LADEN tippen.');return}
+ if(busy)return;if(!ready){add('e','Zuerst Modell laden!');return}
  busy=true;$('#go').textContent='■';add('u',text);hist.push({role:'user',content:text});
  try{
   const b=await build();used=b.used;status();
-  if(b.dropped)add('s','['+b.dropped+' aeltere Nachrichten passen nicht mehr in den Kontext. KOMPRIMIEREN fasst sie zusammen.]');
   const box=add('a','');abort=new AbortController();let full='',raf=0;
-  const stops=stopTokens(curTpl());
+  const stops=stopTokens(S.curTpl);
   let it=null;
-  const hasNativeTpl=Boolean(W.getChatTemplate&&W.getChatTemplate());
-  if(hasNativeTpl){
+  if(W.getChatTemplate&&W.getChatTemplate()){
    try{
     it=await W.createChatCompletion({
-     messages:b.msgs,
-     max_tokens:S.maxTok,
+     messages:b.msgs,max_tokens:S.maxTok,
      sampling:{temp:S.temp,top_k:40,top_p:0.9,min_p:0.05,penalty_repeat:1.15},
-     stream:true,
-     cache_prompt:true,
-     abortSignal:abort.signal
+     stream:true,cache_prompt:true,abortSignal:abort.signal
     });
-   }catch(err){it=null;}
+   }catch(err){it=null}
   }
   if(!it){
    it=await W.createCompletion(b.prompt,{
     nPredict:S.maxTok,
     sampling:{temp:S.temp,top_k:40,top_p:0.9,min_p:0.05,penalty_repeat:1.15},
-    stopTokens:stops,
-    stream:true,
-    cache_prompt:true,
-    abortSignal:abort.signal
+    stopTokens:stops,stream:true,cache_prompt:true,abortSignal:abort.signal
    });
   }
   try{
@@ -158,108 +232,200 @@ async function ask(text){
    }
   }catch(e){if(!abort.signal.aborted)throw e}
   for(const st of stops){if(full.endsWith(st))full=full.slice(0,-st.length)}
-  full=full.trim();
-  render(box,full);chips(box,full);hist.push({role:'assistant',content:full});await K.set('chat',hist);
+  full=full.trim();render(box,full);
+  await parseAndExecuteActions(box,full);
+  hist.push({role:'assistant',content:full});await K.set('chat',hist);
   used=b.used+(await tk(full));status();
  }catch(e){add('e','Fehler: '+(e&&e.message||e))}
  busy=false;$('#go').textContent='⏎';
 }
 
-async function compress(){
- if(!ready||busy)return;let cut=Math.floor(hist.length/2);cut-=cut%2;
- if(cut<2){add('s','Noch zu wenig Verlauf.');return}
- busy=true;add('s','Fasse '+cut+' Nachrichten zusammen ...');
+async function loadModel(mObj){
+ if(busy||loadPct)return;
  try{
-  const old=hist.slice(0,cut).map(m=>(m.role==='user'?'Nutzer: ':'Assistent: ')+m.content).join(NL);
-  const prompt=formatPrompt([{role:'user',content:'Fasse dieses Gespraech auf Deutsch in hoechstens 120 Woertern zusammen. Behalte Fakten, Namen und Code:'+NL+old}],curTpl());
-  const r=await W.createCompletion(prompt,{nPredict:200,sampling:{temp:0.1,top_k:20,top_p:0.9,min_p:0.05},stopTokens:stopTokens(curTpl()),stream:false});
-  const sum=(r.text||r.currentText||'').replace(/<\|.*?\|>/g,'').trim();
-  hist=[{role:'user',content:'Zusammenfassung des bisherigen Gespraechs: '+sum},{role:'assistant',content:'Verstanden.'},...hist.slice(cut)];
-  await K.set('chat',hist);add('o','✓ komprimiert');const b=await build();used=b.used;status();
- }catch(e){add('e','Fehler: '+(e&&e.message||e))}
- busy=false;
-}
-
-async function load(){
- if(W||loadPct)return;
- const m=S.custom?{n:'Eigenes Modell',u:S.custom}:CAT[S.model];
- try{
-  try{navigator.storage.persist&&navigator.storage.persist()}catch(x){}
-  localStorage.setItem('loading',JSON.stringify({n:m.n,ctx:S.ctx}));
-  loadPct=1;status();add('s','Lade wllama und '+m.n+' (ctx '+S.ctx+') ...');const line=add('s','0%');
-  const mod=await import(CDN+'index.js');
-  const wc=(await import(CDN+'wasm-from-cdn.js')).default;
+  if(W){try{await W.unload()}catch(x){};W=null;ready=false}
+  S.curUrl=mObj.u;S.curName=mObj.n;S.curTpl=mObj.tpl||'chatml';
+  localStorage.setItem('bb_v2',JSON.stringify(S));
+  loadPct=1;status();
+  add('s',`Lade ${mObj.n} (ctx ${S.ctx})...`);
+  const line=add('s','0%');
+  const {mod,wc}=await getWllamaCore();
   const w=new mod.Wllama(wc,{allowOffline:true,parallelDownloads:1,suppressNativeLog:true});
-  await w.loadModelFromUrl(m.u,{
-   n_ctx:S.ctx,
-   n_batch:128,
+  await w.loadModelFromUrl(mObj.u,{
+   n_ctx:S.ctx,n_batch:128,
    progressCallback:({loaded,total})=>{
     loadPct=Math.max(1,Math.round(loaded/total*100));
-    line.textContent=loadPct+'% ('+Math.round(loaded/1048576)+' von '+Math.round(total/1048576)+' MB)';
+    line.textContent=`${loadPct}% (${Math.round(loaded/1048576)} / ${Math.round(total/1048576)} MB)`;
     status();
    }
   });
-  W=w;ready=true;loadPct=0;localStorage.removeItem('loading');
-  add('o','Modell bereit.');
+  W=w;ready=true;loadPct=0;status();
+  add('o',`✓ ${mObj.n} einsatzbereit.`);
   const b=await build().catch(()=>({used:0}));used=b.used;status();
  }catch(e){
-  localStorage.removeItem('loading');W=null;loadPct=0;status();
+  loadPct=0;ready=false;status();
   add('e','Ladefehler: '+(e&&e.message||e));
  }
 }
 
-function dl(f){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f.content],{type:'text/plain'}));a.download=f.path.split('/').pop();document.body.appendChild(a);a.click();a.remove()}
-async function edit(path){const f=await F.get(path);const ta=el('textarea',f.content,'big');const w=el('div');w.appendChild(el('div',path,'s'));w.appendChild(ta);w.appendChild(btn('SPEICHERN',async()=>{await F.put(path,ta.value);files()}));w.appendChild(btn('ZURÜCK',files));panel('Datei',[w])}
-async function files(){
- const l=((await F.list())||[]).sort((a,b)=>a.path<b.path?-1:1);const w=el('div');
- if(!l.length)w.appendChild(el('div','Noch keine Dateien. Speichere Code aus dem Chat oder importiere eine Datei.','s'));
- l.forEach(f=>{
-  const r=el('div',null,'row');r.appendChild(el('div',f.path+' ('+f.content.length+' Zeichen)'));
-  r.appendChild(btn('ÖFFNEN',()=>edit(f.path)));
-  r.appendChild(btn('IN CHAT',()=>{$('#in').value+='Datei '+f.path+':'+NL+FENCE+NL+f.content+NL+FENCE+NL;$('#pn').hidden=true}));
-  r.appendChild(btn('EXPORT',()=>dl(f)));
-  r.appendChild(btn('LÖSCHEN',async()=>{if(confirm(f.path+' löschen?')){await F.del(f.path);files()}}));
-  w.appendChild(r);
- });
- const im=el('input');im.type='file';im.multiple=true;im.onchange=async()=>{for(const x of im.files)await F.put(x.name,await x.text());files()};
- w.appendChild(im);panel('Dateien',[w]);
-}
-async function memory(){const ta=el('textarea',(await K.get('memory'))||'','big');const w=el('div');w.appendChild(el('div','Wird bei jeder Antwort mitgesendet und zaehlt zum Kontext. Kurz halten.','s'));w.appendChild(ta);w.appendChild(btn('SPEICHERN',async()=>{await K.set('memory',ta.value);add('o','✓ Gedächtnis gespeichert');$('#pn').hidden=true}));panel('Gedächtnis',[w])}
+async function renderModelsHub(){
+ const cachedMap=await getCachedUrls();
+ const customList=await MStore.list();
+ const all=[...PRESET_MODELS,...customList];
+ const w=el('div');
 
-function settings(){
- const w=el('div');const fld=(lab,node)=>{w.appendChild(el('label',lab));w.appendChild(node);return node};
- const sm=el('select');CAT.forEach((c,i)=>{const o=el('option',c.n+' ('+c.mb+' MB)');o.value=i;sm.appendChild(o)});sm.value=S.model;fld('Modell',sm);
- const cu=el('input');cu.type='text';cu.value=S.custom;cu.placeholder='optional: eigene GGUF-URL';fld('Eigene Modell-URL (ueberschreibt Auswahl)',cu);
- const sc=el('select');[1024,1536,2048,3072,4096].forEach(n=>{const o=el('option',String(n));o.value=n;sc.appendChild(o)});sc.value=S.ctx;fld('Kontext-Groesse (Tokens)',sc);
- const mt=el('input');mt.type='text';mt.value=S.maxTok;fld('Max. Antwortlaenge (Tokens)',mt);
- const tp=el('input');tp.type='text';tp.value=S.temp;fld('Temperatur (0.1 - 0.7)',tp);
- const sy=el('textarea',S.sys,'big');sy.style.height='20vh';fld('System-Prompt',sy);
- w.appendChild(btn('SPEICHERN + NEU LADEN',()=>{
-  S.model=+sm.value;S.custom=cu.value.trim();S.ctx=+sc.value;S.maxTok=Math.max(50,+mt.value||350);
-  S.temp=Math.min(1.5,Math.max(0,+tp.value||0.2));S.sys=sy.value;
-  localStorage.setItem('bb',JSON.stringify(S));location.reload();
- }));
+ const addBox=el('div',null,'card');
+ addBox.appendChild(el('h4','Neues GGUF-Modell herunterladen'));
+ const inName=el('input');inName.placeholder='Modell-Name (z.B. DeepSeek-R1 1.5B)';
+ const inUrl=el('input');inUrl.placeholder='Direkte Hugging Face GGUF-Download-URL';
+ const inTpl=el('select');
+ inTpl.appendChild(el('option','ChatML (Qwen, SmolLM2, DeepSeek)','chatml'));
+ inTpl.appendChild(el('option','Llama 3 (Llama-3.x)','llama3'));
+ inTpl.appendChild(el('option','Granite','granite'));
+ addBox.appendChild(labelEl('Name:',inName));
+ addBox.appendChild(labelEl('GGUF URL:',inUrl));
+ addBox.appendChild(labelEl('Template:',inTpl));
+ addBox.appendChild(btn('+ MODELL SPEICHERN & LADEN',async()=>{
+  const u=inUrl.value.trim(),n=inName.value.trim()||u.split('/').pop().replace('.gguf','');
+  if(!u.startsWith('http'))return alert('Bitte gueltige HTTP(S)-URL angeben!');
+  const newM={id:'custom-'+Date.now(),n,u,tpl:inTpl.value,mb:0,desc:'Benutzerdefiniert'};
+  await MStore.put(newM);
+  $('#pn').hidden=true;
+  loadModel(newM);
+ },'primary'));
+ w.appendChild(addBox);
+
+ w.appendChild(el('div','Verfügbare Modelle (Lokal / Download):','s'));
+ for(const m of all){
+  const card=el('div',null,'card '+(m.u===S.curUrl?'active':''));
+  const h=el('h4');
+  h.appendChild(document.createTextNode(m.n));
+  const isCached=cachedMap.has(m.u);
+  if(isCached)h.appendChild(el('span','LOKAL GESPEICHERT','badge'));
+  card.appendChild(h);
+  card.appendChild(el('p',(m.mb?m.mb+' MB · ':'')+m.desc));
+
+  const acts=el('div');
+  acts.appendChild(btn(m.u===S.curUrl&&ready?'AKTIV':'LADEN',async()=>{
+   $('#pn').hidden=true;
+   loadModel(m);
+  },m.u===S.curUrl?'primary':''));
+
+  if(isCached){
+   acts.appendChild(btn('CACHE LÖSCHEN',async()=>{
+    if(confirm('Lokalen Cache für '+m.n+' entfernen?')){
+     try{
+      if(MM){const mdl=await MM.getModel(m.u);if(mdl)await mdl.remove()}
+      renderModelsHub();
+     }catch(err){alert('Fehler: '+err.message)}
+    }
+   },'danger'));
+  }
+  if(m.id&&m.id.startsWith('custom-')){
+   acts.appendChild(btn('ENTFERNEN',async()=>{
+    await MStore.del(m.u);renderModelsHub();
+   },'danger'));
+  }
+  card.appendChild(acts);
+  w.appendChild(card);
+ }
+ panel('Modell-Zentrale (Hub)',[w]);
+}
+
+function labelEl(txt,node){const d=el('div');d.appendChild(el('label',txt));d.appendChild(node);return d}
+
+async function renderFiles(){
+ const l=((await F.list())||[]).sort((a,b)=>a.path<b.path?-1:1);const w=el('div');
+ if(!l.length)w.appendChild(el('div','Arbeitsbereich ist leer. Das Modell kann selbststaendig Dateien via @@datei ... @@ende anlegen.','s'));
+ l.forEach(f=>{
+  const r=el('div',null,'card');
+  r.appendChild(el('h4',f.path));
+  r.appendChild(el('p',`${f.content.length} Zeichen · Zuletzt aktualisiert: ${new Date(f.t).toLocaleTimeString()}`));
+  const acts=el('div');
+  acts.appendChild(btn('BEARBEITEN',()=>editFile(f.path)));
+  acts.appendChild(btn('IN DEN CHAT',()=>{$('#in').value+=`Aktuelle Datei ${f.path}:${NL}${FENCE}${NL}${f.content}${NL}${FENCE}${NL}`;$('#pn').hidden=true}));
+  acts.appendChild(btn('EXPORT',()=>dl(f)));
+  acts.appendChild(btn('LÖSCHEN',async()=>{if(confirm('Wirklich löschen?')){await F.del(f.path);renderFiles()}},'danger'));
+  r.appendChild(acts);w.appendChild(r);
+ });
+ const up=el('input');up.type='file';up.multiple=true;up.onchange=async()=>{for(const x of up.files)await F.put(x.name,await x.text());renderFiles()};
+ w.appendChild(btn('+ DATEI ERSTELLEN',()=>editFile('neue_datei.py')));
+ w.appendChild(labelEl('Dateien hochladen:',up));
+ panel('Arbeitsbereich / Dateien',[w]);
+}
+
+async function editFile(path){
+ const f=(await F.get(path))||{content:''};
+ const ta=el('textarea',f.content,'big');const w=el('div');
+ w.appendChild(el('h4',path));w.appendChild(ta);
+ w.appendChild(btn('SPEICHERN',async()=>{await F.put(path,ta.value);renderFiles()},'primary'));
+ w.appendChild(btn('ZURÜCK',renderFiles));
+ panel('Datei bearbeiten',[w]);
+}
+
+function dl(f){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f.content],{type:'text/plain'}));a.download=f.path.split('/').pop();document.body.appendChild(a);a.click();a.remove()}
+
+async function renderMemory(){
+ const ta=el('textarea',(await K.get('memory'))||'','big');const w=el('div');
+ w.appendChild(el('p','Dauerhaftes Gedaechtnis. Das Modell liest dies bei jedem Prompt und kann Eintraege via @@merken ergaenzen.','s'));
+ w.appendChild(ta);
+ w.appendChild(btn('SPEICHERN',async()=>{await K.set('memory',ta.value);add('o','✓ Gedächtnis aktualisiert');$('#pn').hidden=true},'primary'));
+ panel('Gedächtnis & Fakten',[w]);
+}
+
+function renderSettings(){
+ const w=el('div');
+ const sc=el('select');[1024,1536,2048,3072,4096].forEach(n=>{const o=el('option',n+' Tokens');o.value=n;sc.appendChild(o)});sc.value=S.ctx;
+ const inTok=el('input');inTok.type='text';inTok.value=S.maxTok;
+ const inTemp=el('input');inTemp.type='text';inTemp.value=S.temp;
+ const inAuto=el('select');
+ inAuto.appendChild(el('option','Aktiv (Modell darf Dateien direkt schreiben)','1'));
+ inAuto.appendChild(el('option','Manuell (Nutzer muss jeden Klick bestätigen)','0'));
+ inAuto.value=S.autoExec?'1':'0';
+ const sy=el('textarea',S.sys,'big');sy.style.height='18vh';
+
+ w.appendChild(labelEl('Kontextfenster (iPhone RAM optimiert):',sc));
+ w.appendChild(labelEl('Max Tokens Antwort:',inTok));
+ w.appendChild(labelEl('Temperatur (0.1 - 0.7):',inTemp));
+ w.appendChild(labelEl('Autonome Datei-Aktionen:',inAuto));
+ w.appendChild(labelEl('System-Prompt:',sy));
+ w.appendChild(btn('SPEICHERN & NEU LADEN',()=>{
+  S.ctx=+sc.value;S.maxTok=+inTok.value||350;S.temp=+inTemp.value||0.2;
+  S.autoExec=inAuto.value==='1';S.sys=sy.value;
+  localStorage.setItem('bb_v2',JSON.stringify(S));
+  location.reload();
+ },'primary'));
  panel('Einstellungen',[w]);
 }
 
+$('#km').onclick=renderModelsHub;
+$('#kd').onclick=renderFiles;
+$('#kmem').onclick=renderMemory;
+$('#ke').onclick=renderSettings;
+$('#kn').onclick=async()=>{if(!busy){hist=[];await K.set('chat',[]);$('#log').textContent='';used=0;status()}};
+$('#kc').onclick=async()=>{
+ if(!ready||busy)return;let cut=Math.floor(hist.length/2);cut-=cut%2;if(cut<2)return add('s','Zu wenig Verlauf.');
+ busy=true;add('s','Komprimiere älteren Verlauf...');
+ try{
+  const old=hist.slice(0,cut).map(m=>(m.role==='user'?'Nutzer: ':'Assistent: ')+m.content).join(NL);
+  const prompt=formatPrompt([{role:'user',content:'Fasse dieses Gespraech kurz auf Deutsch zusammen. Behalte alle Fakten und Code-Namen:'+NL+old}],S.curTpl);
+  const r=await W.createCompletion(prompt,{nPredict:180,sampling:{temp:0.1},stopTokens:stopTokens(S.curTpl),stream:false});
+  const sum=(r.text||r.currentText||'').replace(/<\|.*?\|>/g,'').trim();
+  hist=[{role:'user',content:'Bisheriger Kontext: '+sum},{role:'assistant',content:'Verstanden.'},...hist.slice(cut)];
+  await K.set('chat',hist);add('o','✓ Verlauf komprimiert');const b=await build();used=b.used;status();
+ }catch(e){add('e','Komprimierungsfehler: '+e.message)}busy=false;
+};
+
 $('#f').onsubmit=e=>{e.preventDefault();if(busy){abort&&abort.abort();return}const t=$('#in').value.trim();if(!t)return;$('#in').value='';$('#in').style.height='auto';ask(t)};
 $('#in').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,160)+'px'});
-$('#kl').onclick=load;$('#kd').onclick=files;$('#km').onclick=memory;$('#kc').onclick=compress;$('#ke').onclick=settings;
-$('#kn').onclick=async()=>{if(busy)return;hist=[];await K.set('chat',[]);$('#log').textContent='';used=0;status()};
-window.addEventListener('unhandledrejection',e=>add('e','Fehler: '+(e.reason&&e.reason.message||e.reason)));
 
 (async()=>{
- add('a','BUMBLEBEE · Lokales Modell auf deinem iPhone via WebAssembly. 100% offline.');
- const c=LS('loading',null);
- if(c){
-  localStorage.removeItem('loading');S.ctx=Math.max(512,S.ctx>>1);localStorage.setItem('bb',JSON.stringify(S));
-  add('e','Safari hat die Seite beim Laden beendet. Kontext wurde auf '+S.ctx+' gesenkt. Tippe MODELL LADEN zum Wiederholen.');
- }else{
-  add('s','Bereit. Tippe MODELL LADEN zum Starten oder waehle in EINSTELLUNGEN ein Modell.');
- }
+ add('a','BUMBLEBEE LAB · Autonome Coding-KI auf deinem iPhone 13 Pro.');
  hist=(await K.get('chat'))||[];
  hist.forEach(m=>{if(m.role==='user')add('u',m.content);else{const b=add('a','');render(b,m.content)}});
  status();
+ const prevM=PRESET_MODELS.find(x=>x.u===S.curUrl)||{n:S.curName,u:S.curUrl,tpl:S.curTpl};
+ add('s',`Voreingestelltes Modell: ${prevM.n}. Tippe auf MODELLE zum Wechseln/Starten.`);
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script></body></html>
