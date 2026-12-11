@@ -1,4 +1,4 @@
-import os,sys,time,threading,urllib.parse,traceback,zlib,struct,json
+import os,sys,time,threading,urllib.parse,traceback,zlib,struct,json,hashlib
 HERE=os.path.dirname(os.path.abspath(__file__)) or os.getcwd()
 LOG=os.path.join(HERE,"bb_log.txt")
 def log(m):
@@ -10,6 +10,11 @@ def log(m):
     except Exception:pass
 os.chdir(HERE);sys.path.insert(0,HERE)
 WLLAMA_URL=os.environ.get("BB_WLLAMA_URL","https://registry.npmjs.org/@wllama/wllama/-/wllama-4.0.0.tgz")
+RAW=os.environ.get("BB_RAW","https://raw.githubusercontent.com/P-Design007/bumblebee-homelab/clean-chat/")
+FILES=["bumblebee_lab.py","web/lokal.html","web/theme.js","web/transform.js","web/bbimport.js","web/memguard.js","web/sw.js","README.md","bb.py"]
+BUILD_FILES=["web/lokal.html","web/theme.js","web/transform.js","web/bbimport.js","web/memguard.js","web/sw.js"]
+BUILD_JS='<script>(function(){fetch("/api/build",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){var k="bl_build",o=localStorage.getItem(k);localStorage.setItem(k,j.build);if(o&&o!==j.build){var p=[];if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));Promise.all(p).then(function(){location.reload()})}}).catch(function(){})})()</script>'
+RESET_HTML='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#05070c;color:#ffc400;font:16px ui-monospace,Menlo,monospace;padding:24px">Cache wird gel\u00f6scht ...<script>(async()=>{try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}try{localStorage.removeItem("bl_build")}catch(e){}document.body.append(" fertig");setTimeout(()=>location.replace("/?v="+Date.now()),700)})()</script></body>'
 URL_TAG='<script src="/web/bbimport.js"></script>\n<script src="/web/memguard.js"></script>\n'
 ICON_TAG='<link rel="apple-touch-icon" href="/web/icon-180.png">'
 HEAD_TAG='<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bumblebee">'+ICON_TAG
@@ -43,6 +48,31 @@ def ensure_icons():
             out.append(n+" neu")
         else:out.append(n+" da")
     return out
+def update_files():
+    import urllib.request
+    res=[]
+    for rel in FILES:
+        try:
+            req=urllib.request.Request(RAW+rel+"?nocache=%d"%int(time.time()),headers={"Cache-Control":"no-cache","User-Agent":"bumblebee-updater"})
+            data=urllib.request.urlopen(req,timeout=40).read()
+            if len(data)<50 or data.lstrip().startswith(b"404"):raise ValueError("leer oder 404")
+            p=os.path.join(HERE,rel);os.makedirs(os.path.dirname(p),exist_ok=True)
+            old=None
+            if os.path.exists(p):
+                with open(p,"rb") as f:old=f.read()
+            if old!=data:
+                with open(p+".tmp","wb") as f:f.write(data)
+                os.replace(p+".tmp",p);res.append("NEU    "+rel+" ("+str(len(data))+" B)")
+            else:res.append("gleich "+rel)
+        except Exception as e:res.append("FEHLER "+rel+": "+repr(e))
+    return res
+def build_id():
+    h=hashlib.md5()
+    for rel in BUILD_FILES:
+        try:
+            with open(os.path.join(HERE,rel),"rb") as f:h.update(f.read())
+        except OSError:pass
+    return h.hexdigest()[:10]
 def make_silence(path,seconds=1800,rate=8000):
     import wave
     w=wave.open(path,"wb");w.setnchannels(1);w.setsampwidth(1);w.setframerate(rate)
@@ -137,9 +167,10 @@ def patch_lab(h):
     sub("app-icon","</head>",HEAD_TAG+"</head>")
     return h,done
 def patch_lokal(h):
-    if "apple-touch-icon" in h:return h,[]
-    if "</head>" in h:return h.replace("</head>",ICON_TAG+"</head>",1),["app-icon"]
-    return h,[]
+    done=[]
+    if "apple-touch-icon" not in h and "</head>" in h:h=h.replace("</head>",ICON_TAG+"</head>",1);done.append("app-icon")
+    if "/api/build" not in h and "</head>" in h:h=h.replace("</head>",BUILD_JS+"</head>",1);done.append("build-check")
+    return h,done
 def patch_mem(h):
     import re
     done=[]
@@ -154,6 +185,11 @@ def install(L):
     old=L.H.static
     def static(self,p):
         q=urllib.parse.unquote(p)
+        if q=="/api/build" or q=="/reset":
+            b=(json.dumps({"build":build_id()}) if q=="/api/build" else RESET_HTML).encode("utf-8")
+            self.heads(200,"application/json" if q=="/api/build" else "text/html; charset=utf-8",len(b))
+            if self.command!="HEAD":self.wfile.write(b)
+            return
         has_lokal=os.path.exists(os.path.join(HERE,"web","lokal.html"))
         if q=="/":q="/web/lokal.html" if has_lokal else "/web/lab.html"
         fn={"/web/lab.html":lambda t:patch_lab(t)[0],"/web/lokal.html":lambda t:patch_lokal(t)[0],"/web/memguard.js":lambda t:patch_mem(t)[0],"/manifest.webmanifest":patch_manifest}.get(q)
@@ -176,10 +212,14 @@ def main():
     open(LOG,"w").close()
     log("1 start, Ordner "+HERE)
     log("Wichtig: a-Shell offen lassen, bis BEREIT erscheint.")
+    if "--update" in args:
+        log("0 Update von GitHub (clean-chat) ...")
+        for line in update_files():log("0   "+line)
+        log("0 Update fertig. Falls bb.py selbst NEU war: python3 bb.py neu starten.")
     need=["bumblebee_lab.py","web/memguard.js","web/bbimport.js"]
     miss=[n for n in need if not os.path.exists(os.path.join(HERE,n))]
     if not os.path.exists(os.path.join(HERE,"web","lokal.html")) and not os.path.exists(os.path.join(HERE,"web","lab.html")):miss.append("web/lokal.html")
-    if miss:log("FEHLT: "+", ".join(miss)+" - Download-Befehl erneut ausfuehren.");return 1
+    if miss:log("FEHLT: "+", ".join(miss)+" - python3 bb.py --update ausfuehren.");return 1
     try:log("3 Icons: "+", ".join(ensure_icons()))
     except Exception as e:log("3 Icons nicht erzeugt: "+repr(e))
     log("4 importiere bumblebee_lab")
@@ -187,9 +227,9 @@ def main():
     log("5 import ok, installiere Patches")
     install(L)
     lokal=os.path.exists(os.path.join(HERE,"web","lokal.html"))
-    log("6 Startseite: "+("web/lokal.html" if lokal else "web/lab.html (gepatcht)")+" | alt: /web/lab.html")
+    log("6 Startseite: "+("web/lokal.html" if lokal else "web/lab.html (gepatcht)")+" | Build "+build_id())
     log("7 Patches RAM-Autopilot: "+(", ".join(patch_mem(read("web/memguard.js"))[1]) or "keine"))
-    url="http://127.0.0.1:%d/?v=%d"%(L.PORT,int(time.time()))
+    url="http://127.0.0.1:%d/reset"%L.PORT if "--update" in args else "http://127.0.0.1:%d/?v=%d"%(L.PORT,int(time.time()))
     try:
         srv=L.serve(L.PORT)
         threading.Thread(target=srv.serve_forever,daemon=True).start()
@@ -203,7 +243,7 @@ def main():
     if "--open" in args:
         log("9 vor open");os.system('open "%s"'%url);log("10 nach open")
     else:
-        log("9 Safari: "+url+"  (automatisch mit: python3 bb.py --open)")
+        log("9 Safari: "+url+("  (loescht einmal den alten Cache)" if "--update" in args else ""))
     log("BEREIT: jetzt Safari oeffnen. Fenster offen lassen. Stopp: Strg+C. Log: bb_log.txt, Seite: HomeLab/.debug.log")
     try:
         while True:time.sleep(5)
