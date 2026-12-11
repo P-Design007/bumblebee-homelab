@@ -3,6 +3,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MB = 1048576;
 const LS = localStorage;
 const BASE = 100;
+const MAXLIMIT = 3200;
 const st = { size: 0, loaded: 0, ctx: 0, kvq: false, loading: false, inst: null, note: '' };
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const fileOf = (url) => { try { return decodeURIComponent(String(url)).split('/').pop(); } catch (e) { return String(url); } };
@@ -55,7 +56,7 @@ function plan(size, requested, kvq, file) {
   for (let c = 8192; c >= 256; c >>= 1) { if (c <= fit) { ctx = c; break; } }
   const ok = fit >= 256;
   if (!ok) ctx = 512;
-  return { ctx: Math.min(ctx, requested), ok, fit };
+  return { ctx: Math.min(ctx, requested), ok, fit, weights };
 }
 function overlay() {
   const el = document.createElement('div');
@@ -81,7 +82,8 @@ function overlay() {
   const live = new Set();
   const load = P.loadModelFromUrl;
   P.loadModelFromUrl = async function (url, opts) {
-    for (const w of [...live]) { if (w !== this) { try { await w.exit(); } catch (e) {} live.delete(w); } }
+    let freed = false;
+    for (const w of [...live]) { if (w !== this) { try { await w.exit(); freed = true; } catch (e) {} live.delete(w); } }
     live.add(this);
     const o = Object.assign({}, opts);
     const file = fileOf(url);
@@ -97,13 +99,19 @@ function overlay() {
     st.loading = true; st.inst = null; st.size = 0; st.loaded = 0; st.note = 'Autopilot plant ...';
     const size = await probeSize(url);
     const req = o.n_ctx || 2048;
-    const pl = size ? plan(size, req, kvq, file) : { ctx: Math.min(req, 1024), ok: true, fit: 0 };
+    const pl = size ? plan(size, req, kvq, file) : { ctx: Math.min(req, 1024), ok: true, fit: 0, weights: 0 };
     let ctx = pl.ctx >> Math.min(crashes, 2);
     ctx = Math.max(256, ctx);
     o.n_ctx = ctx;
-    o.n_batch = Math.min(o.n_batch || 128, size > 1.2e9 ? 64 : 128);
+    const heavy = size > 0 && pl.weights + BASE > limitMB() * 0.5;
+    o.n_batch = Math.min(o.n_batch || 128, heavy ? 64 : 128);
+    if (heavy) {
+      o.n_ubatch = Math.min(o.n_ubatch || 64, 64);
+      o.n_gpu_layers = 0;
+    }
     st.ctx = ctx; st.kvq = kvq; st.size = size;
-    st.note = 'Auto: ctx ' + req + '→' + ctx + (crashes ? ' (Absturz ' + crashes + 'x)' : '') + (pl.ok ? '' : ' · passt evtl. nicht');
+    st.note = 'Auto: ctx ' + req + '→' + ctx + (heavy ? ' · CPU-Sparmodus' : '') + (crashes ? ' (Absturz ' + crashes + 'x)' : '') + (pl.ok ? '' : ' · Ausreizen');
+    if (freed) await sleep(1500);
     if (crashes > 0) await sleep(4000);
     const pcb = o.progressCallback;
     o.progressCallback = (p) => {
@@ -121,7 +129,9 @@ function overlay() {
       if (st.size) LS.setItem('bbSize:' + file, String(st.size));
       const pt = metaKv(this);
       if (pt) LS.setItem('bbKvTok:' + file, String(pt));
-      if (e.used >= limitMB() * 0.7 && limitMB() < 2800) LS.setItem('bbLimit', String(Math.round(limitMB() * 1.08)));
+      const lim = limitMB();
+      if (e.used > lim * 0.85) LS.setItem('bbLimit', String(Math.min(MAXLIMIT, Math.ceil(e.used / 0.85))));
+      else if (e.used >= lim * 0.7 && lim < MAXLIMIT) LS.setItem('bbLimit', String(Math.min(MAXLIMIT, Math.round(lim * 1.08))));
       return r;
     } finally {
       st.loading = false;
