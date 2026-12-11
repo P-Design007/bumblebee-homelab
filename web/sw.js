@@ -1,5 +1,5 @@
-const V='bb-v10';
-const SHELL=['/','/web/lokal.html','/web/lab.html','/web/bbimport.js','/web/memguard.js','/manifest.webmanifest','/web/icon-180.png','/web/icon-512.png'];
+const V='bb-v11';
+const SHELL=['/','/web/lokal.html','/web/lab.html','/web/bbimport.js','/web/memguard.js','/web/theme.js','/web/transform.js','/manifest.webmanifest','/web/icon-180.png','/web/icon-512.png'];
 function fetchT(r,ms){
   const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
   return fetch(r,{cache:'no-store',signal:c.signal}).finally(()=>clearTimeout(t));

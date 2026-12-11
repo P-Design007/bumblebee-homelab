@@ -1,39 +1,42 @@
 # Bumblebee
 
-Lokaler Chat mit kleinen Sprachmodellen (GGUF) auf dem iPhone. Das Modell läuft per WebAssembly (wllama) in Safari.
+Lokaler Chat mit kleinen Sprachmodellen (GGUF, bis 3B) auf dem iPhone. Das Modell läuft per WebAssembly (wllama 4) in Safari. a-Shell liefert die Seite und die Dateien.
 
-## Zwei Betriebsarten
+## Start
 
-1. **Mit Server (a-Shell):** `python3 bb.py` startet den Server auf Port 31416. Er liefert die Seite mit den nötigen Headern (mehrere Threads), lokale `.gguf`-Dateien, echte Dateien unter `HomeLab/`, Werkzeuge und Export. `python3 bb.py --open` öffnet danach Safari. `python3 bb.py --keep` spielt zusätzlich einen stillen Ton ab (a-Shell-Befehl `play`), damit a-Shell im Hintergrund weiterläuft. Das ist ungetestet.
-2. **Ohne Server (GitHub Pages):** `index.html` läuft allein im Browser. Dateien und Gedächtnis liegen in IndexedDB.
+In a-Shell, im Projektordner (`cd ~/Documents/BumblebeeInbox`):
 
-## Symbole auf dem Home-Bildschirm
+```
+python3 bb.py
+```
 
-**Server starten (Kurzbefehl):**
+`bb.py` startet zuerst den Server auf `http://127.0.0.1:31416`, macht einen Selbsttest und lädt danach fehlende wllama-Dateien nach (`web/esm`). Warte auf die Zeile "BEREIT" im Log, öffne dann die Adresse in Safari. Optionen: `--open` öffnet Safari selbst, `--keep` spielt einen stillen Ton, damit a-Shell im Hintergrund weiterläuft (ungetestet).
 
-1. Kurzbefehle-App öffnen, oben rechts auf das Plus tippen, dann "Aktion hinzufügen".
-2. Nach "a-Shell" suchen und dessen Aktion zum Ausführen von Shell-Befehlen wählen (Titel "Execute ...").
-3. Als Befehl zwei Zeilen eintragen: `cd ~/Documents/BumblebeeInbox` und `python3 bb.py --open`.
-4. In der Aktion "Mehr anzeigen" öffnen und das Feld zum Öffnen des Fensters auf "yes" stellen (In App).
-5. Oben den Namen "Bumblebee" eintragen, auf den blauen Kreis mit den Reglern tippen, "Zum Home-Bildschirm hinzufügen" wählen, optional das Symbol ändern, dann "Hinzufügen".
+Der Service Worker legt die Seite beim ersten Besuch im Cache ab. Danach öffnet sich der Chat auch, wenn a-Shell angehalten ist. Dateien auf dem Server und lokale Modelldateien brauchen den Server.
 
-**Chat als Web-App:** In Safari die Adresse `http://127.0.0.1:31416` öffnen, Teilen, "Zum Home-Bildschirm". `bb.py` erzeugt das gelbe Sechseck-Symbol (`web/icon-180.png`, `web/icon-512.png`) und liefert das Manifest aus. Der Service Worker (`web/sw.js`) legt die Seite beim ersten Besuch im Cache ab. Danach öffnet sich der Chat auch, wenn a-Shell angehalten oder beendet ist. Dateien, Gedächtnis auf dem Server und lokale Modelldateien brauchen den Server weiterhin.
+## Bedienung
+
+- **MIC (unten links):** Sprachmemo aufnehmen, nochmal tippen = Stopp. Das Memo liegt zuerst auf dem iPhone (IndexedDB) und wird zum Server übertragen, sobald er erreichbar ist.
+- **DIKTAT:** Sprache zu Text mit der Spracherkennung von Safari, sendet nach der Pause.
+- **GESPRÄCH:** Diktat, Antwort vorlesen, wieder zuhören.
+- **MODELL:** Liste mit Modellen, ein Tipp lädt es. Es gibt keine Größensperre. Nach einem Absturz wird das Modell markiert und lädt mit kleinerem Kontext.
+- **MEMOS:** alle gespeicherten Memos mit Player, TEXT (Whisper, experimentell), AN CHAT, TEILEN, LÖSCHEN.
+- **MEHR:** Ton, GPU, Dateien, Gedächtnis, Export, Diagnose, Verlauf leeren, Absturz-Sperre löschen, Cache zurücksetzen.
 
 ## Dateien
 
-- `web/lokal.html`: Startseite im Servermodus. Chat, Modellwahl, Werkzeuge, Dateien, Gedächtnis, RAM-Autopilot. Läuft auch ohne Server.
-- `web/lab.html`: ältere Seite, bleibt unter `/web/lab.html` erreichbar.
-- `web/bbimport.js` (Quelle `web/bbimport.ts`): lädt wllama in vier Stufen, bricht hängende Server-Aufrufe nach 8 Sekunden ab und schreibt Fehlerursachen nach `HomeLab/.debug.log`.
-- `web/sw.js`: Service Worker, zuerst Cache, dann Netz.
+- `bb.py`: Start, Selbsttest, wllama-Nachlader, Patches, App-Symbole. `bumblebee_lab.py`: Server. `bb_check.py`: Diagnosebericht.
+- `web/lokal.html`: Startseite (Chat, Werkzeuge, Memos, Modellwahl).
+- `web/theme.js`: Oberfläche im Cybertron-Stil (Roboter-Avatar, abgedunkelter Roboter im Hintergrund, Tastensymbole). Abschalten: `localStorage bl_theme = 0`.
+- `web/transform.js`: 30-fps-Canvas-Animation, Coupé fährt ein und verwandelt sich in einen Roboter beim Öffnen und wenn ein Modell bereit ist. Abschalten: `localStorage bl_fx = 0`. `BBFX.debugAt(t)` zeichnet ein einzelnes Bild.
 - `web/memguard.js`: RAM-Autopilot (Kontext, Batch, Threads nach Speicher).
-- `bumblebee_lab.py`: Server. `bb.py`: Start, Patches, Symbole. `bb_check.py`: Diagnosebericht (`bb_report.txt`).
-- `ios/`: native App mit Metal (ungetestet), Bau über GitHub Actions.
-
-## Befehle im Chat
-
-`/hilfe`, `/modelle`, `/modell <nr>`, `/laden`, `/ctx`, `/threads`, `/batch`, `/budget`, `/dateien`, `/cat`, `/mem`, `/export`, `/server`, `/diag`, `/reset`.
+- `web/bbimport.js`: lädt wllama in Stufen, bricht hängende Server-Aufrufe ab, lädt `theme.js` und `transform.js`.
+- `web/sw.js`: Service Worker, zuerst Cache, dann Netz.
+- `web/lab.html` und weitere ältere Dateien in `web/`: frühere Oberfläche, bleibt erreichbar.
+- `ios/`: native App mit Metal (ungetestet).
 
 ## Grenzen
 
-- Safari beendet Tabs bei zu hohem Speicherverbrauch. Modelle ab 3B sind riskant, ein Absturzschutz sperrt das Modell danach.
-- a-Shell kann im Hintergrund angehalten werden. Safari kann außerdem Website-Daten löschen, wenn der Speicher knapp wird. Dann muss der Server einmal neu starten.
+- Safari beendet Tabs bei zu hohem Speicherverbrauch. 3B-Modelle brauchen etwa 1,9 GB plus Kontext.
+- a-Shell kann im Hintergrund angehalten werden. Safari kann außerdem Website-Daten löschen, wenn der Speicher knapp wird.
+- Die Spracherkennung hängt an Safari und iOS. Ein Memo wird erst durch TEXT zu Text.
