@@ -1,5 +1,13 @@
-import os,sys,time,threading,urllib.parse
+import os,sys,time,threading,urllib.parse,traceback
 HERE=os.path.dirname(os.path.abspath(__file__)) or os.getcwd()
+LOG=os.path.join(HERE,"bb_log.txt")
+def log(m):
+    s=time.strftime("%H:%M:%S ")+str(m)
+    print(s);sys.stdout.flush()
+    try:
+        with open(LOG,"a",encoding="utf-8") as f:
+            f.write(s+"\n");f.flush();os.fsync(f.fileno())
+    except Exception:pass
 os.chdir(HERE);sys.path.insert(0,HERE)
 URL_TAG='<script src="/web/memguard.js"></script>\n'
 HEAD_TAG='<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bumblebee">'
@@ -26,7 +34,7 @@ def patch_mem(h):
     if h2!=h:h=h2;done.append("BBREADY")
     return h,done
 def read(rel):
-    return open(os.path.join(HERE,rel),encoding="utf-8").read()
+    with open(os.path.join(HERE,rel),encoding="utf-8") as f:return f.read()
 def install(L):
     old=L.H.static
     def static(self,p):
@@ -44,26 +52,35 @@ def install(L):
     L.H.static=static
 def main():
     args=sys.argv[1:]
+    open(LOG,"w").close()
+    log("1 start, Ordner "+HERE)
     need=["bumblebee_lab.py","web/lab.html","web/memguard.js"]
     miss=[n for n in need if not os.path.exists(os.path.join(HERE,n))]
-    if miss:print("FEHLT:",", ".join(miss),"\nInstaller erneut ausfuehren.");return 1
-    if not os.path.isdir(os.path.join(HERE,"web","esm")):print("FEHLT: web/esm (wllama). Installer erneut ausfuehren.");return 1
+    if miss:log("FEHLT: "+", ".join(miss)+" - Installer erneut ausfuehren.");return 1
+    if not os.path.isdir(os.path.join(HERE,"web","esm")):log("FEHLT: web/esm (wllama).");return 1
+    log("2 Dateien da, importiere bumblebee_lab")
     import bumblebee_lab as L
+    log("3 import ok, installiere Patches")
     install(L)
-    print("Patches Seite:",", ".join(patch_lab(read("web/lab.html"))[1]) or "keine")
-    print("Patches RAM-Autopilot:",", ".join(patch_mem(read("web/memguard.js"))[1]) or "keine")
+    log("4 Patches Seite: "+(", ".join(patch_lab(read("web/lab.html"))[1]) or "keine"))
+    log("5 Patches RAM-Autopilot: "+(", ".join(patch_mem(read("web/memguard.js"))[1]) or "keine"))
     url="http://127.0.0.1:%d/?v=%d"%(L.PORT,int(time.time()))
     try:
         srv=L.serve(L.PORT)
         threading.Thread(target=srv.serve_forever,daemon=True).start()
-        print("Server laeuft: http://127.0.0.1:%d"%L.PORT)
-    except OSError:
-        print("Port %d belegt: Server laeuft schon (alter Start). Beende ihn mit exit/Neustart von a-Shell, damit die Patches gelten."%L.PORT)
-    if "--no-open" not in args:
-        time.sleep(1);print("Oeffne Safari ...");os.system('open "%s"'%url)
-    print("Danach in Safari: Teilen > Zum Home-Bildschirm (Icon).\nDieses a-Shell-Fenster offen lassen. iOS kann a-Shell im Hintergrund anhalten.\nIm Chat zeigt /server, ob er noch erreichbar ist. Stopp: Strg+C.")
+        log("6 Server laeuft: http://127.0.0.1:%d"%L.PORT)
+    except OSError as e:
+        log("6 Port %d belegt (%s). Alter Server laeuft noch, a-Shell neu starten, damit die Patches gelten."%(L.PORT,e))
+    if "--open" in args:
+        log("7 vor open");os.system('open "%s"'%url);log("8 nach open")
+    else:
+        log("7 Safari: "+url+"  (automatisch mit: python3 bb.py --open)")
+    log("Fenster offen lassen. Stopp: Strg+C. Log: bb_log.txt")
     try:
         while True:time.sleep(5)
-    except KeyboardInterrupt:print("Beendet.")
+    except KeyboardInterrupt:log("Beendet.")
     return 0
-if __name__=="__main__":sys.exit(main())
+if __name__=="__main__":
+    try:sys.exit(main())
+    except SystemExit:raise
+    except BaseException:log("ABBRUCH:\n"+traceback.format_exc()[-800:])
