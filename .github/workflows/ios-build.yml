@@ -8,6 +8,9 @@ on:
       - "ios/**"
       - ".github/workflows/ios-build.yml"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-26
@@ -46,6 +49,39 @@ jobs:
           cp -R "$APP" Payload/
           ldid -SBumblebee.entitlements Payload/Bumblebee.app/Bumblebee
           zip -qr Bumblebee.ipa Payload
+
+      - name: Quelle fuer SideStore und AltStore erzeugen
+        working-directory: ios
+        run: |
+          SIZE=$(stat -f%z Bumblebee.ipa)
+          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          cat > source.json <<EOF
+          {
+            "name": "Bumblebee",
+            "identifier": "dev.bumblebee.source",
+            "apps": [
+              {
+                "name": "Bumblebee",
+                "bundleIdentifier": "dev.bumblebee.homelab",
+                "developerName": "P-Design007",
+                "subtitle": "Lokaler KI-Chat mit Metal und mmap",
+                "localizedDescription": "Lokaler KI-Chat auf Basis von llama.cpp mit echter Speicheranzeige.",
+                "iconURL": "https://avatars.githubusercontent.com/u/358477729?v=4",
+                "version": "1.0.${{ github.run_number }}",
+                "versionDate": "$NOW",
+                "downloadURL": "https://github.com/${{ github.repository }}/releases/download/ios-latest/Bumblebee.ipa",
+                "size": $SIZE
+              }
+            ]
+          }
+          EOF
+
+      - name: Release veroeffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ios-latest >/dev/null 2>&1 || gh release create ios-latest --prerelease --title "iOS Build (latest)" --notes "Automatisch gebaut" --target ${{ github.sha }}
+          gh release upload ios-latest ios/Bumblebee.ipa ios/source.json --clobber
 
       - uses: actions/upload-artifact@v4
         with:

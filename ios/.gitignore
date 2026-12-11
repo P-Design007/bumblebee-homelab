@@ -1,0 +1,7 @@
+build/
+Payload/
+*.ipa
+Bumblebee.xcodeproj/
+Info.plist
+Bumblebee.entitlements
+source.json
