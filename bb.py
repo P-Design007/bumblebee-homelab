@@ -11,18 +11,21 @@ def log(m):
 os.chdir(HERE);sys.path.insert(0,HERE)
 URL_TAG='<script src="/web/bbimport.js"></script>\n<script src="/web/memguard.js"></script>\n'
 HEAD_TAG='<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bumblebee">'
-HF="https://huggingface.co/bartowski/"
-CAT=("{n:'qwen2.5-coder-1.5b-q4_k_m.gguf',mb:940,u:'"+HF+"Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',note:'Code, Deutsch ok'},"
-     "{n:'llama-3.2-3b-q4_k_m.gguf',mb:1926,u:'"+HF+"Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',note:'3B, kann Safari beenden'},")
+HF="https://huggingface.co/"
+CAT_JS=("[{n:'granite-4.0-1b-q4_k_m.gguf',mb:1045,u:'"+HF+"ibm-granite/granite-4.0-1b-GGUF/resolve/main/granite-4.0-1b-Q4_K_M.gguf',note:'Code und Deutsch'},"
+        "{n:'qwen2.5-coder-1.5b-q4_k_m.gguf',mb:986,u:'"+HF+"bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',note:'Code'},"
+        "{n:'llama-3.2-3b-q4_k_m.gguf',mb:1926,u:'"+HF+"bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',note:'3B, Deutsch, kann Safari beenden'}]")
 def patch_lab(h):
+    import re
     done=[]
     def sub(name,a,b,count=1):
         nonlocal h
         if a in h:h=h.replace(a,b,count);done.append(name)
     sub("skripte",'<script>',URL_TAG+'<script>')
     sub("import-leiter","mod=await import(u);","mod=await window.BBIMPORT(u);if(window.BBREADY)await window.BBREADY;")
-    sub("lokale-modelle-bis-4GB","m.mb<=1000","m.mb<=4000")
-    sub("katalog","const CAT=[","const CAT=["+CAT)
+    sub("modelle-500-bis-4000MB","m.mb<=1000","m.mb<=4000&&m.mb>=500")
+    h2=re.sub(r"const CAT=\[.*?\];",lambda m:"const CAT="+CAT_JS+";",h,count=1,flags=re.S)
+    if h2!=h:h=h2;done.append("katalog")
     sub("app-icon","</head>",HEAD_TAG+"</head>")
     return h,done
 def patch_mem(h):

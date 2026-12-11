@@ -35,7 +35,7 @@ const P=(u,d)=>J(u,{method:'POST',headers:{'Content-Type':'application/json'},bo
 const LOG=m=>{try{fetch('/api/log',{method:'POST',body:JSON.stringify({msg:'[lokal] '+m})}).catch(()=>{})}catch(e){}};
 const BBI=u=>window.BBIMPORT?window.BBIMPORT(u):import(u);
 const iso=()=>typeof crossOriginIsolated!=='undefined'&&crossOriginIsolated;
-const S={api:false,ready:false,busy:false,load:0,model:'',mem:'',ctx:+LS('ctx',2048),batch:+LS('batch',128),thr:+LS('thr',iso()?2:1),budget:+LS('budget',1000),auto:LS('auto','1')==='1',crash:''};
+const S={api:false,ready:false,busy:false,load:0,model:'',mem:'',ctx:+LS('ctx',2048),batch:+LS('batch',128),thr:+LS('thr',iso()?2:1),budget:+LS('budget',1100),auto:LS('auto','1')==='1',crash:''};
 let W=null,abort=null,hist=[];
 const day=()=>new Date().toISOString().slice(0,10);
 function pr(c,t){const d=document.createElement('div');d.className='l '+c;d.textContent=t;$('#out').appendChild(d);$('#out').scrollTop=1e9;return d}
@@ -67,12 +67,11 @@ async function ping(){let ok=false;try{const c=new AbortController(),t=setTimeou
 async function remember(f){const line='- '+day()+': '+f+'\n';S.mem=(S.mem||'')+line;await fs.append('MEMORY.md',line);bar()}
 const HF='https://huggingface.co/';
 const CAT=[
- {n:'granite-4.0-350m-q4_k_m.gguf',mb:237,u:HF+'ibm-granite/granite-4.0-350m-GGUF/resolve/main/granite-4.0-350m-Q4_K_M.gguf',note:'klein, schnell'},
- {n:'llama-3.2-1b-q4_k_m.gguf',mb:808,u:HF+'bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf',note:'Deutsch ok'},
- {n:'qwen2.5-coder-1.5b-q4_k_m.gguf',mb:940,u:HF+'bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',note:'Code'},
- {n:'llama-3.2-3b-q4_k_m.gguf',mb:1926,u:HF+'bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',note:'3B, kann Safari beenden'}];
+ {n:'granite-4.0-1b-q4_k_m.gguf',mb:1045,u:HF+'ibm-granite/granite-4.0-1b-GGUF/resolve/main/granite-4.0-1b-Q4_K_M.gguf',note:'Code und Deutsch'},
+ {n:'qwen2.5-coder-1.5b-q4_k_m.gguf',mb:986,u:HF+'bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',note:'Code'},
+ {n:'llama-3.2-3b-q4_k_m.gguf',mb:1926,u:HF+'bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',note:'3B, Deutsch, kann Safari beenden'}];
 async function models(){let sv=[];try{sv=await J('/api/models');SET('models',JSON.stringify(sv))}catch(e){try{sv=JSON.parse(LS('models','[]'))}catch(x){sv=[]}}
- const o=sv.filter(m=>m.mb<=4000).map(m=>({n:m.name,mb:m.mb,u:location.origin+'/'+m.name,src:'lokal',note:''}));
+ const o=sv.filter(m=>m.mb<=4000&&m.mb>=500).map(m=>({n:m.name,mb:m.mb,u:location.origin+'/'+m.name,src:'lokal',note:''}));
  CAT.forEach(c=>{if(!o.some(x=>x.n.toLowerCase()===c.n))o.push(Object.assign({src:'HF'},c))});return o.sort((a,b)=>a.mb-b.mb)}
 const TOOLS=[{name:'list_files',description:'Listet alle Dateien im HomeLab.',parameters:{type:'object',properties:{}}},{name:'read_file',description:'Liest eine Datei.',parameters:{type:'object',properties:{path:{type:'string'}},required:['path']}},{name:'write_file',description:'Schreibt eine Datei (ueberschreibt).',parameters:{type:'object',properties:{path:{type:'string'},content:{type:'string'}},required:['path','content']}},{name:'search_files',description:'Sucht Text in allen Dateien.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}},{name:'remember',description:'Merkt einen dauerhaften Fakt im Gedaechtnis.',parameters:{type:'object',properties:{fact:{type:'string'}},required:['fact']}},{name:'run_python',description:'Fuehrt eine .py-Datei aus (Nutzer muss bestaetigen).',parameters:{type:'object',properties:{path:{type:'string'}},required:['path']}}];
 const SYS='Du bist Bumblebee, ein Assistent fuer Programmierung und Alltag. Antworte immer auf Deutsch, kurz und praezise. Code steht in Codebloecken.\nDu darfst Werkzeuge aufrufen:\n<tools>\n'+JSON.stringify(TOOLS)+'\n</tools>\nFuer einen Aufruf antworte nur mit:\n<tool_call>\n{"name": "<funktionsname>", "arguments": {<argumente>}}\n</tool_call>\nDanach bekommst du das Ergebnis und antwortest dem Nutzer. Ohne Werkzeug antworte normal. Pfade sind relativ zum HomeLab, ohne "..".';
