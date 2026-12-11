@@ -2,11 +2,13 @@ const CDN = 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MB = 1048576;
 const LS = localStorage;
-const st = { size: 0, loaded: 0, ctx: 0, kvq: false, loading: false, inst: null, name: '' };
+const BASE = 100;
+const st = { size: 0, loaded: 0, ctx: 0, kvq: false, loading: false, inst: null, note: '' };
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-function kvBytes() {
+const fileOf = (url) => { try { return decodeURIComponent(String(url)).split('/').pop(); } catch (e) { return String(url); } };
+const limitMB = () => num(LS.getItem('bbLimit')) || 1500;
+function metaKv(w) {
   try {
-    const w = st.inst;
     const meta = (w && w.getModelMetadata && w.getModelMetadata().meta) || {};
     const a = meta['general.architecture'];
     const L = num(meta[a + '.block_count']);
@@ -14,31 +16,58 @@ function kvBytes() {
     const KV = num(meta[a + '.attention.head_count_kv']) || H;
     const E = num(meta[a + '.embedding_length']);
     const D = num(meta[a + '.attention.key_length']) || (H ? E / H : 0);
-    if (!L || !KV || !D || !st.ctx) return 0;
-    return 2 * L * KV * D * st.ctx * (st.kvq ? 1.0625 : 2);
+    return L && KV && D ? 2 * L * KV * D : 0;
   } catch (e) { return 0; }
 }
+function kvBytes() {
+  const perTok = metaKv(st.inst) * (st.kvq ? 1.0625 / 2 : 1);
+  return perTok * st.ctx;
+}
 function estimate() {
-  const w = (st.loading ? st.loaded : st.size) / MB;
-  const weights = w * 1.2;
+  const weights = ((st.loading ? st.loaded : st.size) / MB) * 1.2;
   const kv = kvBytes() / MB;
-  const base = st.inst || st.loading ? 100 : 0;
-  const used = weights + kv + base;
-  const limit = num(LS.getItem('bbLimit')) || 1500;
+  const used = weights + kv + (st.inst || st.loading ? BASE : 0);
+  const limit = limitMB();
   return { used: Math.round(used), kv: Math.round(kv), weights: Math.round(weights), limit, free: Math.round(limit - used) };
+}
+async function probeSize(url) {
+  const f = fileOf(url);
+  const known = num(LS.getItem('bbSize:' + f));
+  if (known) return known;
+  try {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), 4000);
+    const r = await fetch(url, { method: 'HEAD', signal: c.signal });
+    clearTimeout(t);
+    const n = num(r.headers.get('content-length'));
+    if (n) return n;
+  } catch (e) {}
+  const m = f.match(/(\d+(?:\.\d+)?)\s*b(?![a-z])/i);
+  return m ? Number(m[1]) * 0.68 * 1024 * MB : 0;
+}
+function plan(size, requested, kvq, file) {
+  const weights = (size / MB) * 1.2;
+  const known = num(LS.getItem('bbKvTok:' + file));
+  const perTok = (known || Math.max(24576, (size / 1e9) * 40000)) * (kvq ? 1.0625 / 2 : 1);
+  const budget = limitMB() * 0.85 - BASE - weights;
+  let fit = Math.floor((budget * MB) / perTok);
+  let ctx = 256;
+  for (let c = 8192; c >= 256; c >>= 1) { if (c <= fit) { ctx = c; break; } }
+  const ok = fit >= 256;
+  if (!ok) ctx = 512;
+  return { ctx: Math.min(ctx, requested), ok, fit };
 }
 function overlay() {
   const el = document.createElement('div');
-  el.style.cssText = 'position:fixed;right:6px;top:calc(env(safe-area-inset-top) + 34px);z-index:30;font:10px/1.3 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.72);padding:3px 7px;border-radius:6px;pointer-events:none;max-width:70vw;text-align:right';
+  el.style.cssText = 'position:fixed;right:6px;top:calc(env(safe-area-inset-top) + 34px);z-index:30;font:10px/1.3 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.72);padding:3px 7px;border-radius:6px;pointer-events:none;max-width:75vw;text-align:right;white-space:pre';
   document.body.appendChild(el);
   const draw = () => {
     if (document.visibilityState !== 'visible') return;
-    if (!st.inst && !st.loading) { el.textContent = 'RAM: kein Modell geladen'; el.style.color = '#8a8a80'; return; }
+    if (!st.inst && !st.loading) { el.textContent = 'RAM-Autopilot bereit · Limit ' + limitMB() + ' MB'; el.style.color = '#8a8a80'; return; }
     const e = estimate();
     const p = e.used / e.limit;
     el.style.color = p < 0.6 ? '#6bff9e' : p < 0.85 ? '#ffb000' : '#ff6b5a';
-    el.textContent = 'RAM ~' + e.used + ' / ' + e.limit + ' MB · frei ~' + Math.max(e.free, 0) + ' MB\nGewichte ~' + e.weights + ' · KV ' + e.kv + ' · ctx ' + st.ctx + (st.loading ? ' · lädt' : '');
-    el.style.whiteSpace = 'pre';
+    el.textContent = 'RAM ~' + e.used + ' / ' + e.limit + ' MB · frei ~' + Math.max(e.free, 0) + ' MB\nGewichte ~' + e.weights + ' · KV ' + e.kv + ' · ctx ' + st.ctx + (st.loading ? ' · lädt' : '') + (st.note ? '\n' + st.note : '');
   };
   setInterval(draw, 1500);
   draw();
@@ -51,34 +80,31 @@ function overlay() {
   P.__bbmem = true;
   const live = new Set();
   const load = P.loadModelFromUrl;
-  const isBig = (url) => {
-    let f = '';
-    try { f = decodeURIComponent(String(url)).split('/').pop(); } catch (e) { f = String(url); }
-    return /(?:^|[^0-9.])(?:[2-9]|1\d)(?:\.\d)?b(?![a-z])/i.test(f);
-  };
   P.loadModelFromUrl = async function (url, opts) {
+    for (const w of [...live]) { if (w !== this) { try { await w.exit(); } catch (e) {} live.delete(w); } }
     live.add(this);
     const o = Object.assign({}, opts);
-    if (LS.getItem('bbKv') === '1') {
-      o.cache_type_k = 'q8_0';
-      o.cache_type_v = 'q8_0';
-    }
+    const file = fileOf(url);
+    if (LS.getItem('bbKv') === '1') { o.cache_type_k = 'q8_0'; o.cache_type_v = 'q8_0'; }
+    const kvq = o.cache_type_k === 'q8_0';
     let crashes = num(LS.getItem('bbCrash'));
     if (LS.getItem('bbLoading')) {
       crashes += 1;
       LS.setItem('bbCrash', String(crashes));
       const last = num(LS.getItem('bbLastEst'));
-      if (last) LS.setItem('bbLimit', String(Math.round(last * 0.9)));
+      if (last) LS.setItem('bbLimit', String(Math.max(600, Math.round(last * 0.9))));
     }
-    const big = isBig(url);
-    if (big) {
-      const cap = 1024 >> Math.min(crashes, 2);
-      o.n_ctx = Math.min(o.n_ctx || 1024, cap);
-      o.n_batch = Math.min(o.n_batch || 64, 64);
-      if (crashes > 0) await sleep(4000);
-    }
-    st.size = 0; st.loaded = 0; st.inst = null; st.loading = true;
-    st.ctx = o.n_ctx || 1024; st.kvq = o.cache_type_k === 'q8_0';
+    st.loading = true; st.inst = null; st.size = 0; st.loaded = 0; st.note = 'Autopilot plant ...';
+    const size = await probeSize(url);
+    const req = o.n_ctx || 2048;
+    const pl = size ? plan(size, req, kvq, file) : { ctx: Math.min(req, 1024), ok: true, fit: 0 };
+    let ctx = pl.ctx >> Math.min(crashes, 2);
+    ctx = Math.max(256, ctx);
+    o.n_ctx = ctx;
+    o.n_batch = Math.min(o.n_batch || 128, size > 1.2e9 ? 64 : 128);
+    st.ctx = ctx; st.kvq = kvq; st.size = size;
+    st.note = 'Auto: ctx ' + req + '→' + ctx + (crashes ? ' (Absturz ' + crashes + 'x)' : '') + (pl.ok ? '' : ' · passt evtl. nicht');
+    if (crashes > 0) await sleep(4000);
     const pcb = o.progressCallback;
     o.progressCallback = (p) => {
       if (p && p.total) { st.size = p.total; st.loaded = p.loaded; }
@@ -89,8 +115,13 @@ function overlay() {
     try {
       const r = await load.call(this, url, o);
       st.inst = this; st.loaded = st.size;
+      const e = estimate();
       LS.removeItem('bbCrash');
-      LS.setItem('bbLastEst', String(estimate().used));
+      LS.setItem('bbLastEst', String(e.used));
+      if (st.size) LS.setItem('bbSize:' + file, String(st.size));
+      const pt = metaKv(this);
+      if (pt) LS.setItem('bbKvTok:' + file, String(pt));
+      if (e.used >= limitMB() * 0.7 && limitMB() < 2800) LS.setItem('bbLimit', String(Math.round(limitMB() * 1.08)));
       return r;
     } finally {
       st.loading = false;
@@ -104,14 +135,14 @@ function overlay() {
       finally {
         try { await this.exit(); } catch (e) {}
         live.delete(this);
-        if (st.inst === this) { st.inst = null; st.size = 0; }
+        if (st.inst === this) { st.inst = null; st.size = 0; st.note = ''; }
       }
     };
   }
   const free = () => { live.forEach((w) => { try { w.exit(); } catch (e) {} }); live.clear(); };
   addEventListener('pagehide', free);
   window.BBMEM = {
-    live, free, isBig, estimate,
+    live, free, estimate, plan,
     kv: (on) => LS.setItem('bbKv', on ? '1' : '0'),
     limit: (mb) => LS.setItem('bbLimit', String(mb)),
     crashes: () => num(LS.getItem('bbCrash')),
