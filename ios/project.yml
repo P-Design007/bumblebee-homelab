@@ -1,0 +1,37 @@
+name: Bumblebee
+options:
+  bundleIdPrefix: dev.bumblebee
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  LocalLLMClient:
+    url: https://github.com/tattn/LocalLLMClient.git
+    branch: main
+targets:
+  Bumblebee:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    dependencies:
+      - package: LocalLLMClient
+        product: LocalLLMClient
+      - package: LocalLLMClient
+        product: LocalLLMClientLlama
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Bumblebee
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    entitlements:
+      path: Bumblebee.entitlements
+      properties:
+        com.apple.developer.kernel.increased-memory-limit: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.bumblebee.homelab
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_INTEROP_MODE: objcxx
+        TARGETED_DEVICE_FAMILY: "1"
