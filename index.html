@@ -58,13 +58,14 @@ label{color:var(--d);font-size:12px;display:block;margin-top:6px}
 <div id='top'><span id='st'></span><span id='st2'></span></div><div id='bar'><i></i></div>
 <div id='toasts'></div>
 <div id='log'></div>
-<div id='keys'><button id='km' class='primary'>MODELLE</button><button id='kslash'>/ BEFEHLE</button><button id='kr' hidden>🧠 SCAN</button><button id='kd'>DATEIEN</button><button id='kmem'>GEDÄCHTNIS</button><button id='kc'>KOMPRIMIEREN</button><button id='kn'>NEU</button><button id='ke'>EINSTELLUNGEN</button></div>
+<div id='keys'><button id='km' class='primary'>MODELLE</button><button id='kslash'>/ BEFEHLE</button><button id='kskills'>SKILLS</button><button id='kr' hidden>🧠 SCAN</button><button id='kd'>DATEIEN</button><button id='kmem'>GEDÄCHTNIS</button><button id='kc'>KOMPRIMIEREN</button><button id='kn'>NEU</button><button id='ke'>EINSTELLUNGEN</button></div>
 <div id='pal' hidden></div>
 <form id='f'><span id='pr'>›</span><textarea id='in' rows='1' placeholder='Nachricht oder / für Befehle ...' autocapitalize='off' spellcheck='false'></textarea><button id='go'>⏎</button></form>
 <div id='pn' hidden><div id='ph'><b id='pt'></b><button id='px'>SCHLIESSEN</button></div><div id='pb'></div></div>
 <script type='module'>
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
-const $=s=>document.querySelector(s),NL=String.fromCharCode(10),FENCE='`'.repeat(3),SQ=String.fromCharCode(39),DQ=String.fromCharCode(34);
+const $=s=>document.querySelector(s),NL=String.fromCharCode(10),CR=String.fromCharCode(13),FENCE='`'.repeat(3),SQ=String.fromCharCode(39),DQ=String.fromCharCode(34);
+const SKILL_MAX=1500;
 const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 
 const MIME_MAP={py:'text/x-python',js:'text/javascript',ts:'text/typescript',tsx:'text/typescript-jsx',jsx:'text/javascript-jsx',html:'text/html',css:'text/css',json:'application/json',md:'text/markdown',txt:'text/plain',swift:'text/x-swift',c:'text/x-c',cpp:'text/x-c++',h:'text/x-c',hpp:'text/x-c++',sh:'application/x-sh',rs:'text/rust',go:'text/x-go',java:'text/x-java-source',kt:'text/x-kotlin',sql:'application/sql',yaml:'application/x-yaml',yml:'application/x-yaml',xml:'application/xml'};
@@ -79,14 +80,16 @@ const PRESET_MODELS=[
 ];
 const PERSONAS={standard:'',entwickler:'Antworte wie ein erfahrener Senior-Entwickler: knapp, mit lauffaehigem Code.',lehrer:'Erklaere Schritt fuer Schritt, einfach und mit kleinen Beispielen.',kurz:'Antworte in hoechstens drei Saetzen.',pirat:'Antworte im Stil eines Piraten.'};
 const S=Object.assign({curUrl:PRESET_MODELS[0].u,curName:PRESET_MODELS[0].n,curTpl:'chatml',ctx:2048,maxTok:450,temp:0.2,effort:'default',persona:'standard',sys:'Du bist Bumblebee, ein autonomer lokaler KI-Entwickler auf einem iPhone. Antworte auf Deutsch.'},LS('bb_v3',{}));
-S.tools=Object.assign({datei:true,merken:true,loeschen:true},S.tools||{});
+S.tools=Object.assign({datei:true,merken:true,loeschen:true,skill:true},S.tools||{});
+S.skillOff=Array.isArray(S.skillOff)?S.skillOff:[];
 const save=()=>localStorage.setItem('bb_v3',JSON.stringify(S));
-function sysTools(){
+function sysTools(index){
  let s=NL+NL+'Werkzeuge (nur diese Bloecke, jeweils am Zeilenanfang):'+NL;
  let any=false;
  if(S.tools.datei){any=true;s+='@@datei PFAD.ENDUNG'+NL+'...vollstaendiger Inhalt...'+NL+'@@ende'+NL+'(legt eine Datei an oder ueberschreibt sie)'+NL}
  if(S.tools.merken){any=true;s+='@@merken FAKT (dauerhaft merken)'+NL}
  if(S.tools.loeschen){any=true;s+='@@loeschen PFAD (Datei loeschen)'+NL}
+ if(S.tools.skill&&index){any=true;s+='@@skill NAME (laedt die ausfuehrliche Anleitung eines Skills, nur wenn die Aufgabe dazu passt)'+NL+'Verfuegbare Skills:'+NL+index}
  if(!any)s+='Keine Werkzeuge aktiv.'+NL;
  return s;
 }
@@ -114,6 +117,47 @@ const MStore={list:()=>tx('custom_models','readonly',s=>s.getAll()),put:m=>tx('c
 
 let W=null,MM=null,ready=false,busy=false,abort=null,hist=[],used=0,loadPct=0,cap=null,lastStats=null,skillCache=[];const TC=new Map();
 
+function slugify(s){return String(s||'').toLowerCase().replace(/[^a-z0-9-]/g,'-').split('-').filter(Boolean).join('-').slice(0,64)}
+function parseSkill(content){
+ const c=String(content||'').split(CR).join('');
+ const meta={};let body=c;
+ if(c.startsWith('---'+NL)){
+  const end=c.indexOf(NL+'---',3);
+  if(end>0){
+   let last='';
+   for(const l of c.slice(4,end).split(NL)){
+    const i=l.indexOf(':');
+    if(l.startsWith(' ')&&last){meta[last]+=' '+l.trim()}
+    else if(i>0){last=l.slice(0,i).trim();meta[last]=l.slice(i+1).trim()}
+   }
+   body=c.slice(end+4).trim();
+  }
+ }
+ let desc=meta.description||'';
+ if(!desc){const lines=body.split(NL),first=lines.find(x=>x.trim()&&x.trim().indexOf('#')!==0)||lines[0]||'';desc=first.trim()}
+ return{meta,body,desc:desc.slice(0,160)};
+}
+function skillsFrom(files){
+ const out=[];
+ for(const f of files||[]){
+  const p=f.path;
+  if(!p.startsWith('skills/')||!p.endsWith('.md'))continue;
+  const parts=p.split('/');let name='';
+  if(parts.length===3&&parts[2]==='SKILL.md')name=parts[1];
+  else if(parts.length===2)name=parts[1].slice(0,-3);
+  else continue;
+  const ps=parseSkill(f.content);
+  out.push({name,desc:ps.desc,body:ps.body,path:p,off:S.skillOff.indexOf(name)>=0});
+ }
+ return out.sort((a,b)=>a.name<b.name?-1:1);
+}
+function skillIndex(list){
+ return list.filter(s=>!s.off).slice(0,10).map(s=>'- '+s.name+': '+s.desc.slice(0,100)).join(NL);
+}
+function skillMessage(sk,task){
+ return '[Skill: '+sk.name+']'+NL+sk.body.slice(0,SKILL_MAX)+(sk.body.length>SKILL_MAX?NL+'[gekuerzt]':'')+NL+NL+'Aufgabe: '+task;
+}
+
 function toast(msg,type){
  const t=document.createElement('div');t.className='toast '+(type||'ok');t.textContent=msg;$('#toasts').appendChild(t);
  try{if(navigator.vibrate)navigator.vibrate(type==='err'?[20,40,20]:12)}catch(e){}
@@ -137,7 +181,7 @@ function effortOptions(){
 async function status(){
  let q='';try{const e=await navigator.storage.estimate();q=' · '+Math.round(e.usage/1048576)+' MB'}catch(x){}
  const files=(await F.list())||[];
- skillCache=files.filter(f=>f.path.startsWith('skills/')&&f.path.endsWith('.md')).map(f=>f.path.slice(7,-3));
+ skillCache=skillsFrom(files);
  const tag=ready&&cap&&cap.think?' 🧠'+(S.effort==='default'?'':' '+S.effort):'';
  $('#st').textContent='⬢ '+S.curName.split(' ')[0]+tag+(ready?' ●':loadPct?' lädt '+loadPct+'%':' ○');
  $('#st2').textContent='ctx '+used+'/'+S.ctx+' · '+files.length+' Dateien'+q;
@@ -237,19 +281,21 @@ function stripThoughts(text){
  return out.trim();
 }
 
-async function buildWorkspaceContext(){
- const files=await F.list();
- if(!files.length)return'';
+async function buildWorkspaceContext(files){
+ const list=(files||[]).filter(f=>!f.path.startsWith('skills/'));
+ if(!list.length)return'';
  let out=NL+'Dateien im aktuellen Arbeitsbereich:'+NL;
- for(const f of files.slice(-8)){out+='--- '+f.path+' ---'+NL+f.content.slice(0,600)+(f.content.length>600?NL+'[... gekuerzt]':'')+NL}
+ for(const f of list.slice(-8)){out+='--- '+f.path+' ---'+NL+f.content.slice(0,600)+(f.content.length>600?NL+'[... gekuerzt]':'')+NL}
  return out;
 }
 
 async function build(){
  const mem=(await K.get('memory'))||'';
- const ws=await buildWorkspaceContext();
+ const files=await F.list();
+ const ws=await buildWorkspaceContext(files);
+ const idx=skillIndex(skillsFrom(files));
  const persona=PERSONAS[S.persona]||'';
- const sys=S.sys+(persona?' '+persona:'')+sysTools()+(mem?NL+NL+'Gedaechtnis:'+NL+mem:'')+ws;
+ const sys=S.sys+(persona?' '+persona:'')+sysTools(idx)+(mem?NL+NL+'Gedaechtnis:'+NL+mem:'')+ws;
  const budget=S.ctx-S.maxTok-32;
  const keep=[];
  for(let i=hist.length-1;i>=0;i--){
@@ -267,6 +313,7 @@ async function build(){
 
 async function parseAndExecuteActions(box,text){
  const lines=stripThoughts(text).split(NL);
+ const reqs=[];
  let curFile=null;
  for(const l of lines){
   if(curFile){
@@ -293,9 +340,14 @@ async function parseAndExecuteActions(box,text){
    if(!S.tools.loeschen){toast('Werkzeug loeschen ist ausgeschaltet','warn');continue}
    const p=l.slice(11).trim();await F.del(p);
    box.appendChild(el('div','🗑 Datei entfernt: '+p+' (zurück mit /rollback)','action-box e'));toast('Gelöscht: '+p,'warn');
+  }else if(l.startsWith('@@skill ')){
+   if(!S.tools.skill){toast('Werkzeug skill ist ausgeschaltet','warn');continue}
+   const nm=slugify(l.slice(8).trim());
+   if(nm)reqs.push(nm);
   }
  }
  status();
+ return reqs;
 }
 
 function render(box,text){
@@ -336,11 +388,13 @@ function drawHist(){
  hist.forEach(m=>{if(m.role==='user')add('u',m.content);else{const b=add('a','');render(b,m.content)}});
 }
 
-async function ask(text){
+async function ask(text,depth,label){
+ depth=depth||0;
  if(busy)return;
  if(!ready){toast('Zuerst ein Modell laden (MODELLE)','warn');return}
  busy=true;$('#go').textContent='■';$('#go').className='stop';
- add('u',text);hist.push({role:'user',content:text});
+ let pendingSkill=null;
+ add('u',label||text);hist.push({role:'user',content:text});
  try{
   const b=await build();used=b.used;status();
   const box=add('a','');render(box,'');
@@ -371,15 +425,21 @@ async function ask(text){
   ansTxt=cutStops(ansTxt,stops);
   const full=disp().trim();
   render(box,full);
-  await parseAndExecuteActions(box,full);
+  const reqs=await parseAndExecuteActions(box,full);
+  pendingSkill=reqs.length?reqs[0]:null;
   hist.push({role:'assistant',content:full});await K.set('chat',hist);
   const sec=(performance.now()-t0)/1000,ntok=await tk(full||' ');
   used=b.used+ntok;status();
   lastStats={ntok,sec,tps:ntok/Math.max(sec,0.1),mode};
   add('s',(abort.signal.aborted?'■ gestoppt · ':'')+ntok+' Tokens · '+sec.toFixed(1)+' s · '+lastStats.tps.toFixed(1)+' Tok/s · '+(mode==='chat'?'Template-Modus':'Fallback-Prompt'));
-  if(abort.signal.aborted)toast('Antwort gestoppt','warn');
- }catch(e){add('e','Fehler: '+(e&&e.message||e));toast('Fehler bei der Antwort','err')}
+  if(abort.signal.aborted){toast('Antwort gestoppt','warn');pendingSkill=null}
+ }catch(e){add('e','Fehler: '+(e&&e.message||e));toast('Fehler bei der Antwort','err');pendingSkill=null}
  busy=false;$('#go').textContent='⏎';$('#go').className='';
+ if(pendingSkill&&depth<2){
+  const sk=skillsFrom(await F.list()).find(s=>s.name===pendingSkill&&!s.off);
+  if(sk){ask(skillMessage(sk,'Setze die urspruengliche Aufgabe mit dieser Anleitung fort.'),depth+1,'↻ Skill geladen: '+sk.name)}
+  else toast('Skill nicht gefunden: '+pendingSkill,'warn');
+ }
 }
 
 async function loadModel(mObj){
@@ -492,7 +552,7 @@ async function renderFiles(){
   r.appendChild(el('h4',f.path+' ['+f.path.split('.').pop().toUpperCase()+']'));
   r.appendChild(el('p',f.content.length+' Zeichen · '+new Date(f.t).toLocaleTimeString()));
   const acts=el('div');
-  acts.appendChild(btn('DOWNLOAD',()=>downloadFile(f.path,f.content),'primary'));
+  acts.appendChild(btn('DOWNLOAD',()=>downloadFile(f.path.split('/').pop(),f.content),'primary'));
   acts.appendChild(btn('BEARBEITEN',()=>editFile(f.path)));
   acts.appendChild(btn('IN DEN CHAT',()=>{$('#in').value+='Datei '+f.path+':'+NL+FENCE+NL+f.content+NL+FENCE+NL;$('#pn').hidden=true;toast('In Eingabe eingefügt','ok')}));
   acts.appendChild(btn('LÖSCHEN',async()=>{if(confirm('Wirklich löschen?')){await F.del(f.path);toast('Gelöscht (zurück mit /rollback)','warn');renderFiles()}},'danger'));
@@ -504,13 +564,13 @@ async function renderFiles(){
  w.appendChild(labelEl('Dateien hochladen:',up));
  panel('Arbeitsbereich',[w]);
 }
-async function editFile(path){
+async function editFile(path,back){
  const f=(await F.get(path))||{content:''},ta=el('textarea',f.content,'big'),w=el('div');
  w.appendChild(el('h4',path));w.appendChild(ta);
- const acts=el('div');
- acts.appendChild(btn('SPEICHERN',async()=>{await F.put(path,ta.value);toast('Gespeichert','ok');renderFiles()},'primary'));
- acts.appendChild(btn('DOWNLOAD',()=>downloadFile(path,ta.value)));
- acts.appendChild(btn('ZURÜCK',renderFiles));
+ const go=back||renderFiles,acts=el('div');
+ acts.appendChild(btn('SPEICHERN',async()=>{await F.put(path,ta.value);toast('Gespeichert','ok');go()},'primary'));
+ acts.appendChild(btn('DOWNLOAD',()=>downloadFile(path.split('/').pop(),ta.value)));
+ acts.appendChild(btn('ZURÜCK',go));
  w.appendChild(acts);panel('Datei bearbeiten',[w]);
 }
 async function renderMemory(){
@@ -532,6 +592,65 @@ function renderSettings(){
  w.appendChild(labelEl('System-Prompt:',sy));
  w.appendChild(btn('SPEICHERN & NEU LADEN',()=>{S.ctx=+sc.value;S.maxTok=+inTok.value||450;S.temp=+inTemp.value||0.2;S.sys=sy.value;save();location.reload()},'primary'));
  panel('Einstellungen',[w]);
+}
+
+async function renderSkills(){
+ const list=skillsFrom(await F.list()),w=el('div');
+ const head=el('div',null,'card');
+ head.appendChild(el('h4','Eigene Skills'));
+ head.appendChild(el('p','Ein Skill ist eine Anleitung im Format SKILL.md (Name und Beschreibung im Kopf, Anweisungen darunter). Das Modell sieht nur Name und Kurzbeschreibung und lädt die Anleitung bei Bedarf mit @@skill. Du rufst einen Skill mit /name Aufgabe auf.'));
+ head.appendChild(btn('+ NEUER SKILL',()=>renderSkillForm(),'primary'));
+ const up=el('input');up.type='file';up.multiple=true;up.accept='.md,.txt,text/markdown,text/plain';
+ up.onchange=async()=>{
+  let n=0;
+  for(const x of up.files){
+   const text=await x.text(),ps=parseSkill(text);
+   const base=x.name.split('.')[0],name=slugify(ps.meta.name||base);
+   if(!name){toast('Kein gültiger Name: '+x.name,'err');continue}
+   const content=text.split(CR).join('').startsWith('---'+NL)?text:'---'+NL+'name: '+name+NL+'description: '+(ps.desc||name)+NL+'---'+NL+NL+text;
+   await F.put('skills/'+name+'/SKILL.md',content);n++;
+  }
+  toast(n+' Skill(s) importiert','ok');await status();renderSkills();
+ };
+ head.appendChild(labelEl('SKILL.md oder Markdown-Datei importieren:',up));
+ w.appendChild(head);
+ if(!list.length)w.appendChild(el('p','Noch keine Skills. Lege einen an, importiere einen oder nutze /learn name thema.','s'));
+ list.forEach(sk=>{
+  const card=el('div',null,'card '+(sk.off?'':'active'));
+  const h=el('h4');h.appendChild(document.createTextNode('/'+sk.name));
+  if(sk.off)h.appendChild(el('span','AUS','badge'));
+  card.appendChild(h);
+  card.appendChild(el('p',sk.desc||'(keine Beschreibung)'));
+  const acts=el('div');
+  acts.appendChild(btn('ANWENDEN',()=>{$('#pn').hidden=true;$('#in').value='/'+sk.name+' ';$('#in').focus();updatePal()},'primary'));
+  acts.appendChild(btn(sk.off?'EINSCHALTEN':'AUSSCHALTEN',()=>{
+   S.skillOff=sk.off?S.skillOff.filter(n=>n!==sk.name):[...S.skillOff,sk.name];save();toast('Skill '+sk.name+': '+(sk.off?'an':'aus'),'ok');renderSkills();
+  }));
+  acts.appendChild(btn('BEARBEITEN',()=>editFile(sk.path,renderSkills)));
+  acts.appendChild(btn('EXPORT',async()=>{const f=await F.get(sk.path);downloadFile(sk.name+'-SKILL.md',f?f.content:'')}));
+  acts.appendChild(btn('LÖSCHEN',async()=>{if(confirm('Skill '+sk.name+' löschen?')){await F.del(sk.path);toast('Gelöscht (zurück mit /rollback)','warn');await status();renderSkills()}},'danger'));
+  card.appendChild(acts);w.appendChild(card);
+ });
+ panel('Skills',[w]);
+}
+function renderSkillForm(){
+ const w=el('div'),inName=el('input'),inDesc=el('input'),inBody=el('textarea',null,'big');
+ inName.placeholder='name-in-kleinbuchstaben';
+ inDesc.placeholder='Was macht der Skill und wann soll er genutzt werden?';
+ inBody.placeholder='Schritt-für-Schritt-Anleitung für das Modell ...';
+ w.appendChild(labelEl('Name (nur a-z, 0-9 und Bindestrich):',inName));
+ w.appendChild(labelEl('Beschreibung (ein Satz, max. 1024 Zeichen):',inDesc));
+ w.appendChild(labelEl('Anleitung:',inBody));
+ w.appendChild(btn('SPEICHERN',async()=>{
+  const name=slugify(inName.value),desc=inDesc.value.trim().split(NL).join(' ').slice(0,1024);
+  if(!name){toast('Bitte einen gültigen Namen eingeben','err');return}
+  if(!desc){toast('Bitte eine Beschreibung eingeben','err');return}
+  if(!inBody.value.trim()){toast('Bitte eine Anleitung eingeben','err');return}
+  await F.put('skills/'+name+'/SKILL.md','---'+NL+'name: '+name+NL+'description: '+desc+NL+'---'+NL+NL+inBody.value.trim()+NL);
+  toast('Skill gespeichert: /'+name,'ok');await status();renderSkills();
+ },'primary'));
+ w.appendChild(btn('ABBRECHEN',renderSkills));
+ panel('Neuer Skill',[w]);
 }
 
 async function newChat(){
@@ -577,7 +696,7 @@ const COMMANDS=[
   if(!m){toast('Kein Modell passt zu: '+a,'err');return}
   loadModel(m);
  }},
- {n:'tools',arg:'[list|enable|disable name]',d:'Datei-Werkzeuge anzeigen, ein- oder ausschalten',ex:'/tools disable loeschen',run:async a=>{
+ {n:'tools',arg:'[list|enable|disable name]',d:'Werkzeuge (datei, merken, loeschen, skill) anzeigen, ein- oder ausschalten',ex:'/tools disable loeschen',run:async a=>{
   const p=a.split(' ').filter(Boolean),act=(p[0]||'list').toLowerCase(),nm=(p[1]||'').toLowerCase();
   if(act==='enable'||act==='disable'){
    if(!(nm in S.tools)){toast('Unbekanntes Werkzeug. Verfügbar: '+Object.keys(S.tools).join(', '),'err');return}
@@ -624,18 +743,16 @@ const COMMANDS=[
   }
   panel('Dateiversionen',[w]);
  }},
- {n:'learn',arg:'name [pfad|thema]',d:'Aus Datei oder Thema einen Skill (skills/NAME.md) erzeugen',ex:'/learn flask-api app.py',run:async a=>{
+ {n:'learn',arg:'name [pfad|thema]',d:'Aus Datei oder Thema einen Skill (skills/NAME/SKILL.md) erzeugen',ex:'/learn flask-api app.py',run:async a=>{
   const p=a.split(' ').filter(Boolean);
   if(!p.length){toast('Bitte einen Skill-Namen angeben','warn');return}
-  const name=p[0].toLowerCase().replace(/[^a-z0-9_-]/g,'-'),src=p.slice(1).join(' ');
+  const name=slugify(p[0]),src=p.slice(1).join(' ');
+  if(!name){toast('Ungültiger Skill-Name','err');return}
   const f=src?await F.get(src):null;
   const material=f?'Quelle (Datei '+src+'):'+NL+FENCE+NL+f.content.slice(0,1500)+NL+FENCE:'Thema/Quelle: '+(src||'der bisherige Chatverlauf');
-  ask('Schreibe aus der folgenden Quelle einen kurzen, wiederverwendbaren Skill und speichere ihn mit @@datei skills/'+name+'.md ... @@ende. Gliederung: Zweck, Schritte, Hinweise (höchstens 15 Zeilen).'+NL+material);
+  ask('Schreibe aus der folgenden Quelle einen kurzen, wiederverwendbaren Skill und speichere ihn mit @@datei skills/'+name+'/SKILL.md ... @@ende. Die Datei beginnt mit diesem Kopf:'+NL+'---'+NL+'name: '+name+NL+'description: (ein Satz: was der Skill tut und wann er genutzt wird)'+NL+'---'+NL+'Danach folgen Zweck, Schritte und Hinweise (hoechstens 15 Zeilen).'+NL+material,0,'↻ Skill wird erstellt: '+name);
  }},
- {n:'skills',d:'Gespeicherte Skills auflisten. Aufruf mit /name Aufgabe',ex:'/skills',run:async()=>{
-  await status();
-  add('s',skillCache.length?'Skills:'+NL+skillCache.map(s=>'- /'+s).join(NL):'Noch keine Skills. Erzeuge einen mit /learn name thema.');
- }}
+ {n:'skills',d:'Skill-Manager öffnen: erstellen, bearbeiten, importieren, exportieren',ex:'/skills',run:async()=>renderSkills()}
 ];
 
 function renderHelp(filter){
@@ -652,7 +769,7 @@ function renderHelp(filter){
   },'primary'));
   w.appendChild(card);
  });
- if(skillCache.length){const sc=el('div',null,'card');sc.appendChild(el('h4','Deine Skills'));sc.appendChild(el('p',skillCache.map(s=>'/'+s).join('  ')));w.appendChild(sc)}
+ if(skillCache.length){const sc=el('div',null,'card');sc.appendChild(el('h4','Deine Skills'));sc.appendChild(el('p',skillCache.map(s=>'/'+s.name).join('  ')));w.appendChild(sc)}
  panel('Befehle',[w]);
 }
 
@@ -661,8 +778,11 @@ async function runCommand(raw){
  add('u',raw.trim());
  const c=COMMANDS.find(x=>x.n===name);
  if(c){try{await c.run(args)}catch(e){toast('Befehl fehlgeschlagen: '+(e&&e.message||e),'err')}return}
- const sk=((await F.list())||[]).find(f=>f.path==='skills/'+name+'.md');
- if(sk){ask('[Skill: '+name+']'+NL+sk.content+NL+NL+'Aufgabe: '+(args||'Wende den Skill auf die aktuelle Situation an.'));return}
+ const sk=skillsFrom(await F.list()).find(s=>s.name===name);
+ if(sk){
+  if(sk.off){toast('Skill '+name+' ist ausgeschaltet','warn');return}
+  ask(skillMessage(sk,args||'Wende den Skill auf die aktuelle Situation an.'),0,'↻ Skill angewendet: '+name);return;
+ }
  toast('Unbekannter Befehl: /'+name+'. Siehe /help','err');
 }
 
@@ -682,15 +802,17 @@ function updatePal(){
   };
   pal.appendChild(r);
  });
- if(sp<0)skillCache.filter(s=>s.indexOf(q)===0).forEach(s=>{
-  const r=el('div',null,'cmd');r.appendChild(el('b','/'+s));r.appendChild(el('span','Skill laden und auf eine Aufgabe anwenden'));
-  r.onclick=()=>{$('#in').value='/'+s+' ';$('#in').focus();updatePal()};pal.appendChild(r);
+ const sks=sp<0?skillCache.filter(s=>!s.off&&s.name.indexOf(q)===0):skillCache.filter(s=>!s.off&&s.name===q);
+ sks.forEach(s=>{
+  const r=el('div',null,'cmd');r.appendChild(el('b','/'+s.name));r.appendChild(el('span','Skill: '+(s.desc||'ohne Beschreibung')));
+  r.onclick=()=>{$('#in').value='/'+s.name+' ';$('#in').focus();updatePal()};pal.appendChild(r);
  });
  pal.hidden=!pal.children.length;
 }
 
 $('#km').onclick=renderModelsHub;
 $('#kslash').onclick=()=>{$('#in').value='/';$('#in').focus();updatePal()};
+$('#kskills').onclick=renderSkills;
 $('#kr').onclick=renderReasoningPanel;
 $('#kd').onclick=renderFiles;
 $('#kmem').onclick=renderMemory;
