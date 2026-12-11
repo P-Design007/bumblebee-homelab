@@ -4,10 +4,26 @@ const MB = 1048576;
 const LS = localStorage;
 const BASE = 100;
 const MAXLIMIT = 3200;
+const HW = { chip: 'A15', perf: 2, eff: 4, ramMB: 5530 };
 const st = { size: 0, loaded: 0, ctx: 0, kvq: false, loading: false, inst: null, note: '' };
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const fileOf = (url) => { try { return decodeURIComponent(String(url)).split('/').pop(); } catch (e) { return String(url); } };
 const limitMB = () => num(LS.getItem('bbLimit')) || 1500;
+const isolated = () => typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated === true;
+let lock = null;
+let lockTimer = 0;
+async function wake() {
+  try {
+    if (navigator.wakeLock && document.visibilityState === 'visible' && !lock) {
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', () => { lock = null; });
+    }
+  } catch (e) { lock = null; }
+}
+function unwake() { try { if (lock) lock.release(); } catch (e) {} lock = null; clearTimeout(lockTimer); }
+function keepAwake(ms) { wake(); clearTimeout(lockTimer); lockTimer = setTimeout(unwake, ms); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (st.loading || lockTimer)) wake(); });
+addEventListener('click', () => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {} }, { once: true });
 function metaKv(w) {
   try {
     const meta = (w && w.getModelMetadata && w.getModelMetadata().meta) || {};
@@ -62,13 +78,14 @@ function overlay() {
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;right:6px;top:calc(env(safe-area-inset-top) + 34px);z-index:30;font:10px/1.3 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.72);padding:3px 7px;border-radius:6px;pointer-events:none;max-width:75vw;text-align:right;white-space:pre';
   document.body.appendChild(el);
+  const hw = HW.chip + ' ' + HW.perf + 'P+' + HW.eff + 'E · ' + (isolated() ? 'Threads an' : '1 Thread');
   const draw = () => {
     if (document.visibilityState !== 'visible') return;
-    if (!st.inst && !st.loading) { el.textContent = 'RAM-Autopilot bereit · Limit ' + limitMB() + ' MB'; el.style.color = '#8a8a80'; return; }
+    if (!st.inst && !st.loading) { el.textContent = 'RAM-Autopilot bereit · Limit ' + limitMB() + ' MB\n' + hw; el.style.color = '#8a8a80'; return; }
     const e = estimate();
     const p = e.used / e.limit;
     el.style.color = p < 0.6 ? '#6bff9e' : p < 0.85 ? '#ffb000' : '#ff6b5a';
-    el.textContent = 'RAM ~' + e.used + ' / ' + e.limit + ' MB · frei ~' + Math.max(e.free, 0) + ' MB\nGewichte ~' + e.weights + ' · KV ' + e.kv + ' · ctx ' + st.ctx + (st.loading ? ' · lädt' : '') + (st.note ? '\n' + st.note : '');
+    el.textContent = 'RAM ~' + e.used + ' / ' + e.limit + ' MB · frei ~' + Math.max(e.free, 0) + ' MB\nGewichte ~' + e.weights + ' · KV ' + e.kv + ' · ctx ' + st.ctx + (st.loading ? ' · lädt' : '') + (st.note ? '\n' + st.note : '') + '\n' + hw;
   };
   setInterval(draw, 1500);
   draw();
@@ -82,6 +99,7 @@ function overlay() {
   const live = new Set();
   const load = P.loadModelFromUrl;
   P.loadModelFromUrl = async function (url, opts) {
+    keepAwake(600000);
     let freed = false;
     for (const w of [...live]) { if (w !== this) { try { await w.exit(); freed = true; } catch (e) {} live.delete(w); } }
     live.add(this);
@@ -109,6 +127,7 @@ function overlay() {
       o.n_ubatch = Math.min(o.n_ubatch || 64, 64);
       o.n_gpu_layers = 0;
     }
+    if (isolated() && !o.n_threads) o.n_threads = num(LS.getItem('bbThreads')) || HW.perf;
     st.ctx = ctx; st.kvq = kvq; st.size = size;
     st.note = 'Auto: ctx ' + req + '→' + ctx + (heavy ? ' · CPU-Sparmodus' : '') + (crashes ? ' (Absturz ' + crashes + 'x)' : '') + (pl.ok ? '' : ' · Ausreizen');
     if (freed) await sleep(1500);
@@ -136,8 +155,15 @@ function overlay() {
     } finally {
       st.loading = false;
       LS.removeItem('bbLoading');
+      keepAwake(30000);
     }
   };
+  for (const name of ['createChatCompletion', 'createCompletion']) {
+    const f = P[name];
+    if (typeof f === 'function') {
+      P[name] = function () { keepAwake(120000); return f.apply(this, arguments); };
+    }
+  }
   const unload = P.unload;
   if (unload) {
     P.unload = async function () {
@@ -149,13 +175,15 @@ function overlay() {
       }
     };
   }
-  const free = () => { live.forEach((w) => { try { w.exit(); } catch (e) {} }); live.clear(); };
+  const free = () => { live.forEach((w) => { try { w.exit(); } catch (e) {} }); live.clear(); unwake(); };
   addEventListener('pagehide', free);
   window.BBMEM = {
-    live, free, estimate, plan,
+    live, free, estimate, plan, HW,
     kv: (on) => LS.setItem('bbKv', on ? '1' : '0'),
     limit: (mb) => LS.setItem('bbLimit', String(mb)),
+    threads: (n) => LS.setItem('bbThreads', String(n)),
     crashes: () => num(LS.getItem('bbCrash')),
+    isolated,
   };
 })();
 if (document.body) overlay(); else addEventListener('DOMContentLoaded', overlay);
