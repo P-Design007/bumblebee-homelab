@@ -1,31 +1,55 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000">
-<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bumblebee"><title>Bumblebee lokal</title>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#05070c">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Bumblebee"><title>Bumblebee Terminal</title>
 <style>
-:root{--a:#ffb000;--g:#6bff9e;--c:#5fd7ff;--r:#ff6b5a;--d:#8a8a80;--t:#e8e6dc;--m:ui-monospace,"SF Mono",Menlo,monospace}
+:root{--y:#ffc400;--y2:#8a6a00;--c:#35e6ff;--r:#ff4040;--g:#4dff9a;--bg:#05070c;--pn:#0c111b;--pn2:#121a29;--st:#9aa7bb;--tx:#e9eef7;--m:ui-monospace,"SF Mono",Menlo,monospace;--s:-apple-system,"SF Pro Text",system-ui,sans-serif;--k:10px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#000;color:var(--t);font:14px/1.45 var(--m)}
-body{display:flex;flex-direction:column;height:100dvh}
-#top{padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;border-bottom:1px solid #2a2a22;color:var(--a);font-size:12px;white-space:nowrap;overflow-x:auto}
-#top b{color:#000;background:var(--a);padding:0 6px;border-radius:3px;margin-right:6px}#top i{font-style:normal;color:var(--d)}
-.ok{color:var(--g)}.er{color:var(--r)}.wa{color:var(--a)}
-#out{flex:1;overflow:auto;padding:8px 12px;-webkit-overflow-scrolling:touch}
-.l{white-space:pre-wrap;word-break:break-word;margin:3px 0}.u{color:var(--a)}.a{color:var(--t)}.t{color:var(--c)}.s{color:var(--d)}.e{color:var(--r)}.o{color:var(--g)}
-.u::before{content:"› ";color:var(--a)}.a::before{content:"⬢ ";color:var(--a)}
-pre{background:#0c0c08;border:1px solid #2a2a22;border-radius:6px;padding:8px;overflow-x:auto;margin:4px 0;white-space:pre}
-pre button{float:right;margin:-2px -2px 4px 8px}
-audio{width:100%;height:34px;margin:4px 0}
-#keys{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;border-top:1px solid #1d1d18}
-button{font:600 12px var(--m);color:var(--a);background:#0c0c08;border:1px solid #4a3c10;border-radius:6px;padding:7px 10px;white-space:nowrap;touch-action:manipulation}
-button:active,button.on{background:var(--a);color:#000}
-#f{display:flex;align-items:flex-end;gap:8px;padding:6px 12px calc(env(safe-area-inset-bottom) + 8px);border-top:1px solid #2a2a22}
-#pr{color:var(--a);padding-bottom:6px}
-#in{flex:1;background:transparent;border:0;outline:0;resize:none;color:#fff;font:inherit;max-height:26vh;caret-color:var(--a)}
-#in::placeholder{color:#55554c}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:16px/1.5 var(--s)}
+body{display:flex;flex-direction:column;height:100dvh;background:radial-gradient(120% 60% at 50% 0,#0f1a2e 0,var(--bg) 60%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);z-index:5}
+header{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px}
+.emb{flex:none;width:38px;height:38px;background:var(--y);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);-webkit-clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);display:grid;place-items:center}
+.emb::after{content:"";width:18px;height:18px;background:#000;clip-path:polygon(0 0,100% 50%,0 100%,28% 50%);-webkit-clip-path:polygon(0 0,100% 50%,0 100%,28% 50%)}
+.ttl{display:flex;flex-direction:column;line-height:1.1;min-width:0}.ttl b{font:800 19px var(--m);letter-spacing:.14em;color:var(--y)}.ttl small{font:600 10px var(--m);letter-spacing:.2em;color:var(--st)}
+#chips{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;min-width:0}
+.chip{font:700 10px var(--m);letter-spacing:.06em;color:var(--st);background:var(--pn2);padding:3px 8px 3px 6px;clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px));-webkit-clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px));white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+.chip::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;background:var(--st)}
+.chip.ok::before{background:var(--g);box-shadow:0 0 6px var(--g)}.chip.wa::before{background:var(--y);box-shadow:0 0 6px var(--y)}.chip.er::before{background:var(--r);box-shadow:0 0 6px var(--r)}
+.haz{height:6px;background:repeating-linear-gradient(-45deg,var(--y) 0 8px,#000 8px 16px);opacity:.9}
+#out{flex:1;overflow:auto;padding:12px 14px;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:8px}
+.l{white-space:pre-wrap;word-break:break-word}
+.u,.a,.t,.o,.e,.memo{padding:9px 13px;background:var(--pn);border-left:4px solid var(--st);clip-path:polygon(0 0,calc(100% - var(--k)) 0,100% var(--k),100% 100%,var(--k) 100%,0 calc(100% - var(--k)));-webkit-clip-path:polygon(0 0,calc(100% - var(--k)) 0,100% var(--k),100% 100%,var(--k) 100%,0 calc(100% - var(--k)))}
+.u{border-color:var(--y);background:linear-gradient(90deg,#241c00,var(--pn) 70%);margin-left:14%;color:#fff3c4}
+.a{border-color:var(--c);margin-right:6%}
+.t{border-color:var(--c);font:13px var(--m);color:var(--c)}
+.o{border-color:var(--g);color:var(--g);font:13px var(--m)}
+.e{border-color:var(--r);color:#ffb3b3;background:#1c0b0d}
+.s{color:var(--st);font:13px/1.45 var(--m);padding:0 4px}
+.memo{border-color:var(--y);background:var(--pn2);padding:10px 12px}.memo .mh{font:700 12px var(--m);letter-spacing:.08em;color:var(--y);display:flex;justify-content:space-between;gap:8px}.memo .mh span{color:var(--st);font-weight:600}
+.memo audio{width:100%;height:40px;margin:8px 0}.memo .mb{display:flex;gap:6px;flex-wrap:wrap}.memo .tx{margin-top:8px;color:var(--tx);font:15px/1.45 var(--s)}
+pre{background:#05080f;border:1px solid #1d2a40;padding:10px;overflow-x:auto;margin:6px 0;white-space:pre;font:13px/1.45 var(--m)}
+pre button{float:right;margin:-4px -4px 6px 8px}
+#dock{padding:6px 12px calc(env(safe-area-inset-bottom) + 10px);background:linear-gradient(0deg,#03050a,transparent)}
+#keys{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}#keys::-webkit-scrollbar{display:none}
+button{font:700 12px var(--m);letter-spacing:.08em;color:var(--y);background:var(--pn2);border:0;padding:0 14px;min-height:44px;white-space:nowrap;touch-action:manipulation;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));-webkit-clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
+.memo button{min-height:40px;padding:0 12px}
+button:active,button.on{background:var(--y);color:#000}
+#f{display:flex;align-items:flex-end;gap:8px}
+#inw{flex:1;background:var(--y2);padding:2px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));-webkit-clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+#inw:focus-within{background:var(--y)}
+#in{display:block;width:100%;background:#070a12;border:0;outline:0;resize:none;color:#fff;font:16px/1.4 var(--s);padding:11px 12px;min-height:48px;max-height:26vh;caret-color:var(--y);border-radius:0;-webkit-appearance:none;clip-path:polygon(0 0,calc(100% - 11px) 0,100% 11px,100% 100%,11px 100%,0 calc(100% - 11px));-webkit-clip-path:polygon(0 0,calc(100% - 11px) 0,100% 11px,100% 100%,11px 100%,0 calc(100% - 11px))}
+#in::placeholder{color:#4b5870}
+.hx{flex:none;width:54px;height:54px;padding:0;display:grid;place-items:center;color:#000;background:var(--y);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);-webkit-clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+.hx svg{width:26px;height:26px}.hx:active{background:#fff}
+#mic.rec{background:var(--r);color:#fff;animation:p 1s infinite}
+@keyframes p{50%{filter:brightness(1.5)}}
+@media (prefers-reduced-motion:reduce){#mic.rec{animation:none}}
+@supports not (clip-path:polygon(0 0)){.u,.a,.t,.o,.e,.memo,button,.chip{border-radius:4px}}
 </style></head><body>
-<div id="top"></div><div id="out"></div>
-<div id="keys"><button data-c="/diktat" id="kdik">DIKTAT</button><button data-c="/gespraech" id="kges">GESPRÄCH</button><button data-c="/memo" id="kmemo">MEMO</button><button data-c="/modelle">MODELLE</button><button data-c="/dateien">DATEIEN</button><button data-c="/mem">GEDÄCHTNIS</button><button data-c="/diag">DIAGNOSE</button><button data-c="/hilfe">HILFE</button><button data-c="/neu">NEU</button></div>
-<form id="f"><span id="pr">›</span><textarea id="in" rows="1" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Nachricht oder /hilfe"></textarea><button id="go">⏎</button></form>
+<header><div class="emb"></div><div class="ttl"><b>BUMBLEBEE</b><small>AUTOBOT TERMINAL // LOKAL</small></div><div id="chips"></div></header><div class="haz"></div>
+<div id="out"></div>
+<div id="dock"><div id="keys"><button data-c="/diktat" id="kdik">DIKTAT</button><button data-c="/gespraech" id="kges">GESPRÄCH</button><button data-c="/memos">MEMOS</button><button data-c="/modelle">MODELLE</button><button data-c="/dateien">DATEIEN</button><button data-c="/diag">DIAGNOSE</button><button data-c="/hilfe">HILFE</button><button data-c="/neu">NEU</button></div>
+<form id="f"><button type="button" class="hx" id="mic" aria-label="Sprachmemo aufnehmen"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg></button><div id="inw"><textarea id="in" rows="1" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Nachricht, MIC oder /hilfe"></textarea></div><button class="hx" id="go" aria-label="Senden"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 11.5 20 3l-5 18-3.5-7.5z"/></svg></button></form></div>
 <script src="/web/bbimport.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -38,8 +62,10 @@ const BBI=u=>window.BBIMPORT?window.BBIMPORT(u):import(u);
 const iso=()=>typeof crossOriginIsolated!=='undefined'&&crossOriginIsolated;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const S={api:false,ready:false,busy:false,load:0,model:'',mem:'',ctx:+LS('ctx',2048),batch:+LS('batch',128),thr:+LS('thr',iso()?2:1),budget:+LS('budget',1100),auto:LS('auto','1')==='1',crash:'',gpu:LS('gpu','0')==='1',tone:LS('tone','0')==='1',talk:false};
-let W=null,abort=null,hist=[],dict=null,mr=null;
+let W=null,abort=null,hist=[],dict=null,rec=null;
 const day=()=>new Date().toISOString().slice(0,10);
+const stamp=()=>new Date().toISOString().replace(/[-:T]/g,'').slice(0,14);
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function pr(c,t){const d=document.createElement('div');d.className='l '+c;d.textContent=t;$('#out').appendChild(d);$('#out').scrollTop=1e9;return d}
 function show(el,text){
  if(!text.includes('```')){el.textContent=text;return}
@@ -48,14 +74,18 @@ function show(el,text){
   const code=p.replace(/^[^\n]*\n/,'');const pre=document.createElement('pre');const b=document.createElement('button');b.type='button';b.textContent='KOPIEREN';
   b.onclick=()=>{try{navigator.clipboard.writeText(code);b.textContent='OK'}catch(e){b.textContent='FEHLER'}};
   pre.appendChild(b);pre.appendChild(document.createTextNode(code));el.appendChild(pre)})}
+function chip(cls,t){return '<span class="chip '+cls+'">'+t+'</span>'}
 function bar(){
- const m=S.ready?'<span class="ok">'+S.model.replace(/\.gguf$/i,'')+' ●</span>':S.load?'<span class="wa">'+S.model.replace(/\.gguf$/i,'')+' lädt '+S.load+'%</span>':'<span class="er">kein Modell ○</span>';
- $('#top').innerHTML='<b>BUMBLEBEE</b>'+m+' <i>│</i> server '+(S.api?'<span class="ok">●</span>':'<span class="wa">○</span>')+' <i>│</i> thr '+S.thr+' <i>│</i> ctx '+S.ctx+' <i>│</i> '+(iso()?'iso✓':'iso✕')+' <i>│</i> gpu '+(S.gpu?'an':'aus')+(S.tone?' <i>│</i> ton':'')}
+ const nm=S.model.replace(/\.gguf$/i,'');
+ const m=S.ready?chip('ok',nm):S.load?chip('wa',nm+' '+S.load+'%'):chip('er','KEIN MODELL');
+ $('#chips').innerHTML=m+chip(S.api?'ok':'wa','SERVER '+(S.api?'AN':'AUS'))+chip('','CTX '+S.ctx+' · THR '+S.thr+(S.gpu?' · GPU':''))+(S.tone?chip('ok','TON'):'')}
 const bad=()=>{try{return JSON.parse(LS('bad','[]'))}catch(e){return[]}};
 (function(){const c=LS('loading','');if(!c)return;localStorage.removeItem('bl_loading');try{const o=JSON.parse(c),b=bad();if(!b.includes(o.n))b.push(o.n);SET('bad',JSON.stringify(b));const n=+LS('crashes',0)+1;SET('crashes',n);S.budget=Math.max(150,Math.floor(o.mb*.6));SET('budget',S.budget);if(n>=2){S.auto=false;SET('auto','0')}S.crash='Safari wurde beim Laden von '+o.n+' beendet. Modell gesperrt, Budget '+S.budget+' MB.'+(n>=2?' Autoload AUS. /laden startet manuell.':'')}catch(e){}})();
-const IDB=new Promise((ok,no)=>{const r=indexedDB.open('bl1',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'path'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-const tx=async(m,fn)=>{const db=await IDB;return new Promise((ok,no)=>{const t=db.transaction('f',m),s=t.objectStore('f'),r=fn(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
+const IDB=new Promise((ok,no)=>{const r=indexedDB.open('bl1',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('f'))d.createObjectStore('f',{keyPath:'path'});if(!d.objectStoreNames.contains('m'))d.createObjectStore('m',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const txs=async(st,m,fn)=>{const db=await IDB;return new Promise((ok,no)=>{const t=db.transaction(st,m),s=t.objectStore(st),r=fn(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
+const tx=(m,fn)=>txs('f',m,fn);
 const lget=p=>tx('readonly',s=>s.get(p)),lput=o=>tx('readwrite',s=>s.put(o)),lall=()=>tx('readonly',s=>s.getAll()),ldel=p=>tx('readwrite',s=>s.delete(p));
+const mput=o=>txs('m','readwrite',s=>s.put(o)),mall=()=>txs('m','readonly',s=>s.getAll()),mdel=id=>txs('m','readwrite',s=>s.delete(id));
 const fs={
  async list(){const m={};((await lall())||[]).forEach(x=>{m[x.path]={path:x.path,size:(x.content||'').length}});if(S.api){try{(await J('/api/tree')).forEach(x=>{m[x.path]=x})}catch(e){}}return Object.values(m).sort((a,b)=>a.path<b.path?-1:1)},
  async read(p){const o=await lget(p);if(S.api&&!(o&&o.dirty)){try{const r=await J('/api/read?path='+encodeURIComponent(p));if(r.content!==undefined){await lput({path:p,content:r.content});return r.content}}catch(e){}}return o?o.content:null},
@@ -64,8 +94,11 @@ const fs={
  async del(p){await ldel(p);if(S.api)try{await P('/api/delete',{path:p})}catch(e){}},
  async sync(){for(const o of (await lall())||[]){try{if(o.dirty){const r=await P('/api/write',{path:o.path,content:o.content});if(r.ok){o.dirty=false;await lput(o)}}}catch(e){break}}}
 };
+const b64=blob=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)});
+async function upload(m){try{const r=await P('/api/blob',{path:m.path,b64:await b64(m.blob)});if(r.error)throw new Error(r.error);m.synced=true;await mput(m);return true}catch(e){return false}}
+async function syncMemos(){let n=0;for(const m of (await mall())||[]){if(!m.synced&&await upload(m))n++}if(n)pr('o','✓ '+n+' Memo(s) zum Server übertragen')}
 async function ping(){let ok=false;try{const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);const r=await fetch('/api/ping',{signal:c.signal,cache:'no-store'});clearTimeout(t);ok=r.ok}catch(e){}
- const was=S.api;S.api=ok;if(ok&&!was){await fs.sync();const c=await fs.read('MEMORY.md');if(c!==null)S.mem=c;LOG('Server erreichbar')}if(!ok&&was)LOG('Server aus');bar()}
+ const was=S.api;S.api=ok;if(ok&&!was){await fs.sync();await syncMemos();const c=await fs.read('MEMORY.md');if(c!==null)S.mem=c;LOG('Server erreichbar')}if(!ok&&was)LOG('Server aus');bar()}
 async function remember(f){const line='- '+day()+': '+f+'\n';S.mem=(S.mem||'')+line;await fs.append('MEMORY.md',line);bar()}
 const HF='https://huggingface.co/';
 const CAT=[
@@ -75,8 +108,8 @@ const CAT=[
 async function models(){let sv=[];try{sv=await J('/api/models');SET('models',JSON.stringify(sv))}catch(e){try{sv=JSON.parse(LS('models','[]'))}catch(x){sv=[]}}
  const o=sv.filter(m=>m.mb<=4000&&m.mb>=500).map(m=>({n:m.name,mb:m.mb,u:location.origin+'/'+m.name,src:'lokal',note:''}));
  CAT.forEach(c=>{if(!o.some(x=>x.n.toLowerCase()===c.n))o.push(Object.assign({src:'HF'},c))});return o.sort((a,b)=>a.mb-b.mb)}
-const TOOLS=[{name:'list_files',description:'Listet alle Dateien im HomeLab.',parameters:{type:'object',properties:{}}},{name:'read_file',description:'Liest eine Datei.',parameters:{type:'object',properties:{path:{type:'string'}},required:['path']}},{name:'write_file',description:'Schreibt eine Datei (ueberschreibt).',parameters:{type:'object',properties:{path:{type:'string'},content:{type:'string'}},required:['path','content']}},{name:'search_files',description:'Sucht Text in allen Dateien.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}},{name:'remember',description:'Merkt einen dauerhaften Fakt im Gedaechtnis.',parameters:{type:'object',properties:{fact:{type:'string'}},required:['fact']}},{name:'run_python',description:'Fuehrt eine .py-Datei aus (Nutzer muss bestaetigen).',parameters:{type:'object',properties:{path:{type:'string'}},required:['path']}}];
-const SYS='Du bist Bumblebee, ein Assistent fuer Programmierung und Alltag. Antworte immer auf Deutsch, kurz und praezise. Code steht in Codebloecken.\nDu darfst Werkzeuge aufrufen:\n<tools>\n'+JSON.stringify(TOOLS)+'\n</tools>\nFuer einen Aufruf antworte nur mit:\n<tool_call>\n{"name": "<funktionsname>", "arguments": {<argumente>}}\n</tool_call>\nDanach bekommst du das Ergebnis und antwortest dem Nutzer. Ohne Werkzeug antworte normal. Pfade sind relativ zum HomeLab, ohne "..".';
+const TOOLS=[{name:'list_files',description:'Listet alle Dateien im HomeLab.',parameters:{type:'object',properties:{}}},{name:'read_file',description:'Liest eine Datei.',parameters:{type:'object',properties:{path:{type:'string'}},required:['path']}},{name:'write_file',description:'Schreibt eine Datei (ueberschreibt).',parameters:{type:'object',properties:{path:{type:'string'},content:{type:'string'}},required:['path','content']}},{name:'search_files',description:'Sucht Text in allen Dateien.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}},{name:'remember',description:'Merkt einen dauerhaften Fakt im Gedaechtnis.',parameters:{type:'object',properties:{fact:{type:'string'}},required:['fact']}},{name:'run_python',description:'Fuehrt eine .py-Datei aus (Nutzer muss bestaetigen).',parameters:{type:'object',properties:{path:{type:'string'}},required:['path']}},{name:'record_speech',description:'Nimmt Sprache vom Mikrofon auf (duration Sekunden, 1 bis 120). Mit transcribe=true wird mitgeschrieben und der Text zurueckgegeben, sonst wird ein Audio-Memo gespeichert.',parameters:{type:'object',properties:{duration:{type:'number'},transcribe:{type:'boolean'}},required:['duration']}}];
+const SYS='Du bist Bumblebee, ein Assistent fuer Programmierung und Alltag. Antworte immer auf Deutsch, kurz und praezise. Code steht in Codebloecken.\nDu kannst keine Audiodateien hoeren. Behaupte nie, ein Memo gehoert oder abgespielt zu haben. Ein Memo wird nur ueber ein Transkript lesbar.\nDu darfst Werkzeuge aufrufen:\n<tools>\n'+JSON.stringify(TOOLS)+'\n</tools>\nFuer einen Aufruf antworte nur mit:\n<tool_call>\n{"name": "<funktionsname>", "arguments": {<argumente>}}\n</tool_call>\nDanach bekommst du das Ergebnis und antwortest dem Nutzer. Ohne Werkzeug antworte normal. Pfade sind relativ zum HomeLab, ohne "..".';
 async function runTool(name,a){a=a||{};
  if(name==='list_files')return(await fs.list()).map(x=>x.path+' ('+x.size+' B)').join('\n')||'(leer)';
  if(name==='read_file'){const c=await fs.read(a.path);return c===null?'FEHLER: nicht gefunden':c.slice(0,2500)}
@@ -84,6 +117,9 @@ async function runTool(name,a){a=a||{};
  if(name==='search_files'){const q=String(a.query||'').toLowerCase(),h=[];for(const f of await fs.list()){const c=await fs.read(f.path);if(c&&c.toLowerCase().includes(q)){const i=c.toLowerCase().indexOf(q);h.push(f.path+': '+c.slice(Math.max(0,i-30),i+90).replace(/\n/g,' '))}if(h.length>=10)break}return h.join('\n')||'keine Treffer'}
  if(name==='remember'){await remember(String(a.fact||''));return'ok, gemerkt'}
  if(name==='run_python'){if(!S.api)return'FEHLER: Server aus';if(!confirm('Bumblebee will '+a.path+' ausführen (Rechte von a-Shell). Erlauben?'))return'Nutzer hat abgelehnt';const r=await P('/api/run',{path:a.path,timeout:20});return'['+r.status+'] '+(r.output||r.error||'(keine Ausgabe)')}
+ if(name==='record_speech'){const sec=Math.max(1,Math.min(120,Math.round(+a.duration||10))),tr=a.transcribe===true||a.transcribe==='true';
+  if(!confirm('Bumblebee will '+sec+' Sekunden '+(tr?'zuhören und mitschreiben':'aufnehmen')+'. Erlauben?'))return'Nutzer hat abgelehnt';
+  if(tr)return listenText(sec);const m=await recordMemo(sec);return m?'ok, Audio-Memo '+Math.round(m.sec)+' s gespeichert als '+m.path+'. Der Inhalt ist nicht transkribiert.':'FEHLER: Aufnahme nicht moeglich'}
  return'FEHLER: unbekanntes Werkzeug '+name}
 function calls(t){const o=[],re=/<tool_call>\s*([\s\S]*?)\s*(?:<\/tool_call>|$)/g;let m;while((m=re.exec(t))){const s=m[1],i=s.indexOf('{'),j=s.lastIndexOf('}');if(i<0||j<i)continue;try{const x=JSON.parse(s.slice(i,j+1));if(x.name)o.push({name:x.name,args:x.arguments||x.parameters||{}})}catch(e){}}return o}
 let memReady=null;
@@ -105,18 +141,18 @@ async function loadModel(force){
   pr('s','[1/3] wllama laden ...');await loadMem();
   let es=[];try{es=await J('/api/esm');SET('esm',JSON.stringify(es))}catch(e){try{es=JSON.parse(LS('esm','[]'))}catch(x){es=[]}}
   const w=es.filter(x=>x.endsWith('.wasm'));
-  if(!w.length){pr('e','Keine wllama.wasm gefunden. In a-Shell python3 bb.py neu starten, es lädt wllama nach.');return}
+  if(!w.length){pr('e','Keine wllama.wasm gefunden. In a-Shell python3 bb.py starten und bis BEREIT warten.');return}
   const mod=await BBI('/web/esm/index.js');
   if(!mod||!mod.Wllama){pr('e','wllama nicht ladbar. Details: HomeLab/.debug.log');return}
   const pick=w.find(x=>/wasm\/wllama\.wasm$/.test(x))||w.find(x=>/wllama\.wasm$/.test(x))||w[0],cfg={default:pick},s1=w.find(x=>/single/.test(x)),mu=w.find(x=>/multi/.test(x));if(s1)cfg['single-thread/wllama.wasm']=s1;if(mu)cfg['multi-thread/wllama.wasm']=mu;
-  W=new mod.Wllama(cfg,{allowOffline:true,parallelDownloads:1,suppressNativeLog:true});pr('o','[1/3] wllama ok ('+w.length+' wasm, '+pick+')');
+  W=new mod.Wllama(cfg,{allowOffline:true,parallelDownloads:1,suppressNativeLog:true});pr('o','[1/3] wllama ok');
   pr('s','[2/3] lade '+m.n+' ('+m.mb+' MB, '+m.src+') ...');const line=pr('s','      0%');let last=-1;
   SET('loading',JSON.stringify({n:m.n,mb:m.mb}));S.load=1;bar();
   const lo={n_ctx:S.ctx,n_batch:S.batch,n_threads:S.thr,progressCallback:({loaded,total})=>{const p=Math.max(1,Math.round(loaded/total*100));S.load=p;line.textContent='      '+p+'%  ('+Math.round(loaded/1048576)+' / '+Math.round(total/1048576)+' MB)';if(p>=last+25){last=p;bar()}}};
   if(!S.gpu)lo.n_gpu_layers=0;
   await W.loadModelFromUrl(m.u,lo);
   localStorage.removeItem('bl_loading');SET('crashes',0);SET('model',m.n);S.load=0;S.ready=true;bar();LOG('Modell bereit: '+m.n);
-  pr('o','[3/3] bereit: '+m.n+' · ctx '+S.ctx+' · batch '+S.batch+' · threads '+S.thr+' · gpu '+(S.gpu?'an':'aus'));pr('s','Schreib etwas oder tippe DIKTAT. /hilfe zeigt alle Befehle.')
+  pr('o','[3/3] bereit: '+m.n);pr('s','Schreib etwas, tippe DIKTAT oder das MIC für ein Sprachmemo. /hilfe zeigt alle Befehle.')
  }catch(e){localStorage.removeItem('bl_loading');S.load=0;bar();pr('e','Modellfehler: '+e.message);LOG('Modellfehler: '+(e&&e.stack||e))}}
 async function gen(msgs,on){
  let text='';abort=new AbortController();let it=null;
@@ -129,7 +165,7 @@ function say(t,done){
  try{const u=new SpeechSynthesisUtterance(t.replace(/```[\s\S]*?```/g,' Code. ').replace(/<[^>]*>/g,' '));u.lang='de-DE';u.onend=()=>{done&&done()};u.onerror=()=>{done&&done()};speechSynthesis.speak(u)}catch(e){done&&done()}}
 async function ask(text){
  if(S.busy)return;if(!S.ready){pr('e',S.load?'Modell lädt noch '+S.load+'% ...':'Noch kein Modell geladen. /laden');return}
- S.busy=true;$('#go').textContent='■';pr('u',text);hist.push({role:'user',content:text});let log='**Du:** '+text+'\n\n',spoken='';
+ S.busy=true;pr('u',text);hist.push({role:'user',content:text});let log='**Du:** '+text+'\n\n',spoken='';
  try{for(let r=0;r<4;r++){
   const msgs=[{role:'system',content:SYS+'\nGedaechtnis:\n'+(S.mem||'').slice(-800)},...hist.slice(-8)];const e=pr('a','');
   const full=await gen(msgs,t=>{e.textContent=t;$('#out').scrollTop=1e9});
@@ -137,36 +173,72 @@ async function ask(text){
   e.textContent=full.replace(/<tool_call>[\s\S]*$/,'').trim()||'(Werkzeug)';hist.push({role:'assistant',content:full.slice(0,1500)});
   for(const c of cs){pr('t','⚙ '+c.name+' '+JSON.stringify(c.args).slice(0,160));const res=await runTool(c.name,c.args);pr('s',res.slice(0,240)+(res.length>240?' …':''));hist.push({role:'user',content:'<tool_response>\n'+res.slice(0,2000)+'\n</tool_response>'});log+='_Werkzeug '+c.name+'_\n\n'}
  }}catch(e){pr('e','Fehler: '+e.message);LOG('Chatfehler: '+(e&&e.stack||e))}
- try{await fs.append('sessions/'+day()+'.md',log)}catch(e){}S.busy=false;$('#go').textContent='⏎';
+ try{await fs.append('sessions/'+day()+'.md',log)}catch(e){}S.busy=false;
  say(spoken,()=>{if(S.talk)setTimeout(diktat,300)})}
+const MICERR='Mikrofon nicht verfügbar. Mögliche Ursachen: Aufnahme läuft noch (MIC tippen = Stopp), Safari-Mikrofonfreigabe für diese Seite fehlt, oder die Diktierfunktion ist aus (Einstellungen › Allgemein › Tastatur).';
 function diktat(){
  if(dict){dict.stop();return}
+ if(rec){pr('e','Eine Memo-Aufnahme läuft. Erst MIC tippen und stoppen.');return}
  if(!SR){pr('e','Diktat nicht verfügbar. Nutze das Mikrofon der iOS-Tastatur.');S.talk=false;$('#kges').classList.remove('on');return}
  const r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=false;dict=r;let txt='';$('#kdik').classList.add('on');
  r.onresult=e=>{txt='';for(const x of e.results)txt+=x[0].transcript;$('#in').value=txt};
- r.onerror=e=>{LOG('Diktat: '+e.error);pr('e','Diktat-Fehler: '+e.error);S.talk=false;$('#kges').classList.remove('on')};
+ r.onerror=e=>{LOG('Diktat: '+e.error);pr('e','Diktat-Fehler: '+e.error+(e.error==='audio-capture'||e.error==='not-allowed'?'\n'+MICERR:''));S.talk=false;$('#kges').classList.remove('on')};
  r.onend=()=>{dict=null;$('#kdik').classList.remove('on');const t=txt.trim();if(t){$('#in').value='';submit(t)}};
  try{r.start()}catch(e){dict=null;$('#kdik').classList.remove('on');pr('e','Diktat startet nicht: '+e.message)}}
-const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-async function memo(){
- if(mr&&mr.state==='recording'){mr.stop();return}
- let strm;try{strm=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){pr('e','Mikrofon verweigert (Safari: Einstellungen für Webseiten).');return}
- const mt=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));let ch=[];
- try{mr=new MediaRecorder(strm,mt?{mimeType:mt}:undefined)}catch(e){pr('e','Aufnahme nicht möglich: '+e.message);strm.getTracks().forEach(t=>t.stop());return}
- const t0=Date.now(),ln=pr('e','● REC 0:00  (MEMO erneut tippen = Stopp)');$('#kmemo').classList.add('on');const iv=setInterval(()=>ln.textContent='● REC '+fmt((Date.now()-t0)/1000)+'  (MEMO erneut tippen = Stopp)',500);
+function listenText(sec){return new Promise(ok=>{
+ if(!SR){pr('e','Spracherkennung nicht verfügbar.');ok('FEHLER: Spracherkennung nicht verfuegbar');return}
+ if(rec||dict){ok('FEHLER: Mikrofon belegt');return}
+ const r=new SR();r.lang='de-DE';r.continuous=true;r.interimResults=true;let fin='',tmp='';const t0=Date.now(),ln=pr('e','● HÖRE ZU 0 / '+sec+' s');
+ const iv=setInterval(()=>{ln.textContent='● HÖRE ZU '+Math.floor((Date.now()-t0)/1000)+' / '+sec+' s'},250),tm=setTimeout(()=>{try{r.stop()}catch(e){}},sec*1000);
+ r.onresult=e=>{fin='';tmp='';for(let i=0;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=x[0].transcript+' ';else tmp+=x[0].transcript}};
+ r.onerror=e=>{LOG('Zuhören: '+e.error);pr('e','Zuhören-Fehler: '+e.error+'\n'+MICERR)};
+ r.onend=async()=>{clearInterval(iv);clearTimeout(tm);const text=(fin+tmp).trim();ln.className='l s';ln.textContent='Zuhören beendet';if(!text){ok('Nichts erkannt');return}
+  const path='inbox/memo-'+stamp()+'.md';pr('o','Transkript: '+text);try{await fs.write(path,'# Sprachmemo '+new Date().toLocaleString('de-DE')+'\n\n'+text+'\n')}catch(e){}ok('Transkript gespeichert in '+path+': '+text)};
+ try{r.start()}catch(e){clearInterval(iv);clearTimeout(tm);ok('FEHLER: '+e.message)}})}
+function micOn(on){$('#mic').classList.toggle('rec',on);$('#mic').setAttribute('aria-pressed',on?'true':'false')}
+async function recordMemo(sec){
+ if(rec){rec.stop();return rec.done}
+ if(dict){try{dict.stop()}catch(e){}}
+ let strm;try{strm=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){pr('e','Mikrofon verweigert.\n'+MICERR);return null}
+ const mt=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));let mr;
+ try{mr=new MediaRecorder(strm,mt?{mimeType:mt}:undefined)}catch(e){strm.getTracks().forEach(t=>t.stop());pr('e','Aufnahme nicht möglich: '+e.message);return null}
+ const ch=[],t0=Date.now(),ln=pr('e','');const tick=()=>{ln.textContent='● REC '+fmt((Date.now()-t0)/1000)+(sec?' / '+fmt(sec):'')+'   (MIC tippen = Stopp)'};tick();const iv=setInterval(tick,250);
+ const at=sec?setTimeout(()=>{if(rec)rec.stop()},sec*1000):null;
+ const done=new Promise(ok=>{mr.onstop=async()=>{clearInterval(iv);clearTimeout(at);strm.getTracks().forEach(t=>t.stop());micOn(false);rec=null;ln.remove();
+  const type=mr.mimeType||'audio/mp4',blob=new Blob(ch,{type});if(!blob.size){pr('e','Aufnahme leer.');ok(null);return}ok(await saveMemo(blob,type,(Date.now()-t0)/1000))}});
  mr.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
- mr.onstop=async()=>{clearInterval(iv);strm.getTracks().forEach(t=>t.stop());$('#kmemo').classList.remove('on');const type=mr.mimeType||'audio/mp4',blob=new Blob(ch,{type}),ext=/mp4/.test(type)?'m4a':'webm',path='inbox/audio/memo-'+new Date().toISOString().replace(/[-:T]/g,'').slice(0,14)+'.'+ext;
-  ln.className='l s';ln.textContent='Memo '+fmt((Date.now()-t0)/1000)+' · '+Math.round(blob.size/1024)+' KB';const au=document.createElement('audio');au.controls=true;au.src=URL.createObjectURL(blob);$('#out').appendChild(au);
-  const st=pr('s','speichere ...');try{const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)});const r=await P('/api/blob',{path,b64});if(r.error)throw new Error(r.error);st.className='l o';st.textContent='✓ gespeichert: '+path}catch(e){st.className='l e';st.textContent='✕ nicht gespeichert (Server aus). Memo bleibt nur hier sichtbar.'}$('#out').scrollTop=1e9};
- mr.start(250)}
-const HELP='Befehle:\n/hilfe  /neu  /clear\n/diktat  Sprache zu Text, sendet nach der Pause\n/gespraech an|aus  Diktat, Antwort vorlesen, wieder zuhören\n/ton an|aus  Antworten vorlesen   /memo  Sprachmemo aufnehmen\n/modelle  /modell <nr|name>  /laden  /gpu an|aus\n/ctx N  /threads N  /batch N  /budget MB  (gilt nach Neuladen)\n/dateien  /cat <pfad>  /rm <pfad>  /suche <text>  /ausfuehren <pfad>\n/mem [text]  Gedächtnis zeigen oder ergänzen   /export  Zip für Hermes\n/server  /diag  /reset  (Cache und Service Worker löschen)';
+ rec={stop:()=>{if(mr.state==='recording')mr.stop()},done};mr.start(250);micOn(true);return done}
+async function saveMemo(blob,type,sec){
+ const ext=/mp4/.test(type)?'m4a':'webm',m={id:Date.now(),path:'inbox/audio/memo-'+stamp()+'.'+ext,type,blob,size:blob.size,sec,t:Date.now(),text:'',synced:false};
+ await mput(m);if(S.api)await upload(m);card(m);return m}
+function card(m){
+ const el=document.createElement('div');el.className='l memo';const url=URL.createObjectURL(m.blob);
+ el.innerHTML='<div class="mh">SPRACHMEMO '+fmt(m.sec)+' <span class="st"></span></div><audio controls playsinline src="'+url+'"></audio><div class="mb"></div><div class="tx"></div>';
+ const st=el.querySelector('.st'),mb=el.querySelector('.mb'),tx=el.querySelector('.tx');
+ const state=()=>{st.textContent=Math.round(m.size/1024)+' KB · '+(m.synced?'auf Server':'nur auf diesem iPhone')};state();
+ if(m.text)tx.textContent=m.text;
+ const add=(t,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=fn;mb.appendChild(b);return b};
+ add('TEXT',async()=>{tx.textContent='Transkription läuft (Whisper, experimentell) ...';try{m.text=await whisper(m,tx);await mput(m);tx.textContent=m.text||'(nichts erkannt)'}catch(e){tx.textContent='Whisper-Fehler: '+e.message;LOG('Whisper: '+(e&&e.stack||e))}});
+ add('AN CHAT',()=>{const t=m.text||tx.textContent;if(!m.text){pr('e','Noch kein Text. Erst TEXT tippen.');return}$('#in').value=t;$('#in').focus()});
+ add('TEILEN',async()=>{const f=new File([m.blob],m.path.split('/').pop(),{type:m.type});try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=url;a.download=f.name;a.click()}}catch(e){if(e.name!=='AbortError')pr('e','Teilen fehlgeschlagen: '+e.message)}});
+ add('LÖSCHEN',async()=>{if(!confirm('Memo löschen?'))return;await mdel(m.id);el.remove()});
+ if(!m.synced)m._st=setInterval(()=>{if(m.synced){state();clearInterval(m._st)}},3000);
+ $('#out').appendChild(el);$('#out').scrollTop=1e9}
+let asr=null;
+async function whisper(m,tx){
+ if(!asr){tx.textContent='Lade Whisper-Modell (ca. 40 bis 75 MB, einmalig) ...';const T=await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');T.env.allowLocalModels=false;asr=await T.pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{progress_callback:p=>{if(p.status==='progress')tx.textContent='Lade Whisper '+Math.round(p.progress)+'%'}})}
+ tx.textContent='Dekodiere Audio ...';const AC=window.AudioContext||window.webkitAudioContext,ctx=new AC({sampleRate:16000});
+ const buf=await ctx.decodeAudioData(await m.blob.arrayBuffer());const pcm=buf.getChannelData(0);try{ctx.close()}catch(e){}
+ tx.textContent='Erkenne Sprache ...';const r=await asr(pcm,{language:'german',task:'transcribe',chunk_length_s:30,stride_length_s:5});return (r.text||'').trim()}
+const HELP='Befehle:\n/hilfe  /neu  /clear\nMIC (Taste unten links)  Sprachmemo, nochmal tippen = Stopp\n/memo [sek] [text]  Memo mit Dauer, mit "text" wird mitgeschrieben\n/memos  alle Memos auf diesem iPhone\n/diktat  Sprache zu Text, sendet nach der Pause\n/gespraech an|aus  Diktat, Antwort vorlesen, wieder zuhören\n/ton an|aus  Antworten vorlesen\n/modelle  /modell <nr|name>  /laden  /gpu an|aus\n/ctx N  /threads N  /batch N  /budget MB  (gilt nach Neuladen)\n/dateien  /cat <pfad>  /rm <pfad>  /suche <text>  /ausfuehren <pfad>\n/mem [text]  Gedächtnis   /export  Zip für Hermes\n/server  /diag  /reset  (Cache und Service Worker löschen)';
 async function cmd(line){
  const [c,...r]=line.trim().split(/\s+/),a=r.join(' ');
  if(c==='/hilfe')return pr('s',HELP);
  if(c==='/clear'){$('#out').textContent='';return}
  if(c==='/neu'){hist=[];return pr('s','Verlauf geleert.')}
  if(c==='/diktat')return diktat();
- if(c==='/memo')return memo();
+ if(c==='/memo'||c==='/aufnahme'){const n=parseInt(r[0],10)||0,tx=/text/i.test(a);if(tx)return pr('s',await listenText(n||15));return recordMemo(n||0)}
+ if(c==='/memos'){const l=(await mall())||[];if(!l.length)return pr('s','Keine Memos gespeichert. Tippe MIC.');l.sort((x,y)=>x.t-y.t).forEach(card);return}
  if(c==='/ton'){S.tone=a?/an|ein|on/i.test(a):!S.tone;SET('tone',S.tone?'1':'0');bar();return pr('s','Ton '+(S.tone?'an':'aus'))}
  if(c==='/gespraech'){S.talk=a?/an|ein|on/i.test(a):!S.talk;$('#kges').classList.toggle('on',S.talk);if(S.talk){S.tone=true;SET('tone','1');bar();pr('s','Gespräch an: sprich nach dem Signal, die Antwort wird vorgelesen.');return diktat()}return pr('s','Gespräch aus.')}
  if(c==='/gpu'){S.gpu=a?/an|ein|on/i.test(a):!S.gpu;SET('gpu',S.gpu?'1':'0');bar();return pr('s','GPU '+(S.gpu?'an':'aus')+'. Gilt nach Neuladen. Bei Abstürzen wieder aus.')}
@@ -181,21 +253,22 @@ async function cmd(line){
  if(c==='/ausfuehren')return pr('s',await runTool('run_python',{path:a}));
  if(c==='/mem'){if(a){await remember(a);return pr('o','gemerkt')}return pr('s',S.mem||'(leer)')}
  if(c==='/export'){if(!S.api)return pr('e','Export braucht den Server.');const x=await P('/api/export',{});return pr('o','Export: '+(x.path||x.error)+' ('+Math.round((x.size||0)/1024)+' KB), liegt unter HomeLab/outbox')}
- if(c==='/server'){await ping();return pr(S.api?'o':'e',S.api?'Server erreichbar.':'Server nicht erreichbar. In a-Shell: python3 bb.py')}
- if(c==='/diag'){const s={origin:location.origin,isolated:iso(),webgpu:!!navigator.gpu,gpu_genutzt:S.gpu,sprache:!!SR,modell:S.model,bereit:S.ready,budget:S.budget,ctx:S.ctx,batch:S.batch,threads:S.thr,gesperrt:bad(),ram:window.BBMEM?window.BBMEM.estimate():null};if(S.api){try{s.server=await J('/api/diag')}catch(e){}}return pr('s',JSON.stringify(s,null,1))}
+ if(c==='/server'){await ping();return pr(S.api?'o':'e',S.api?'Server erreichbar.':'Server nicht erreichbar. a-Shell wurde von iOS angehalten oder bb.py läuft nicht. Der Chat und Memos laufen trotzdem.')}
+ if(c==='/diag'){const s={origin:location.origin,isolated:iso(),webgpu:!!navigator.gpu,gpu_genutzt:S.gpu,sprache:!!SR,mediarecorder:!!window.MediaRecorder,modell:S.model,bereit:S.ready,server:S.api,budget:S.budget,ctx:S.ctx,batch:S.batch,threads:S.thr,gesperrt:bad(),memos:((await mall())||[]).length,ram:window.BBMEM?window.BBMEM.estimate():null};if(S.api){try{s.server_info=await J('/api/diag')}catch(e){}}return pr('s',JSON.stringify(s,null,1))}
  if(c==='/reset'){for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k);['bl_bad','bl_crashes','bl_loading','bl_forced'].forEach(k=>localStorage.removeItem(k));pr('s','Cache gelöscht. Seite lädt neu ...');return setTimeout(()=>location.reload(),500)}
  pr('e','Unbekannter Befehl. /hilfe')}
 function submit(t){t=t.trim();if(!t)return;if(t[0]==='/'){pr('u',t);cmd(t).catch(e=>pr('e','Fehler: '+e.message))}else ask(t)}
 $('#f').onsubmit=e=>{e.preventDefault();if(S.busy){abort&&abort.abort();return}const t=$('#in').value;$('#in').value='';$('#in').style.height='auto';submit(t)};
+$('#mic').onclick=()=>{recordMemo(0)};
 $('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#f').requestSubmit()}});
 $('#in').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,150)+'px'});
 document.querySelectorAll('#keys button').forEach(b=>b.onclick=()=>submit(b.dataset.c));
 window.addEventListener('error',e=>LOG('JS-Fehler: '+e.message));
 window.addEventListener('unhandledrejection',e=>LOG('Promise-Fehler: '+(e.reason&&e.reason.message||e.reason)));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(()=>LOG('SW aktiv')).catch(e=>LOG('SW: '+e.message));
-(async()=>{bar();pr('a','BUMBLEBEE lokal · Programmieren und Deutsch, offline auf dem iPhone');LOG('Start | '+location.origin+' | iso='+iso()+' | gpu='+!!navigator.gpu+' | sprache='+!!SR);
+(async()=>{bar();pr('a','BUMBLEBEE TERMINAL online. Programmieren und Deutsch, lokal auf dem iPhone.');LOG('Start | '+location.origin+' | iso='+iso()+' | gpu='+!!navigator.gpu+' | sprache='+!!SR);
  if(S.crash)pr('e',S.crash);await ping();const c=await fs.read('MEMORY.md');if(c!==null)S.mem=c;bar();
- pr('s','Server '+(S.api?'verbunden':'aus (Chat läuft trotzdem)')+' · Budget '+S.budget+' MB · Threads '+S.thr+' · /hilfe');
+ pr('s','Server '+(S.api?'verbunden':'aus (Chat und Memos laufen trotzdem)')+' · Budget '+S.budget+' MB · /hilfe');
  const forced=LS('forced','');if(forced){localStorage.removeItem('bl_forced');S.budget=Math.max(S.budget,99999);loadModel(forced)}else if(S.auto)loadModel();else pr('s','Autoload aus. /laden zum Starten.');
  setInterval(ping,6000)})();
 </script></body></html>
