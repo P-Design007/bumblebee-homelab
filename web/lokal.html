@@ -41,7 +41,8 @@ button:active,button.on{background:var(--y);color:#000}
 #in::placeholder{color:#4b5870}
 .hx{flex:none;width:54px;height:54px;padding:0;display:grid;place-items:center;color:#000;background:var(--y);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);-webkit-clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
 .hx svg{width:26px;height:26px}.hx:active{background:#fff}
-#mic.rec{background:var(--r);color:#fff;animation:p 1s infinite}
+#mic.rec,#go.stop{background:var(--r);color:#fff}
+#mic.rec{animation:p 1s infinite}
 @keyframes p{50%{filter:brightness(1.5)}}
 #sheet{position:fixed;inset:0;z-index:20;display:none;background:rgba(0,0,0,.62);align-items:flex-end}
 #sheet.on{display:flex}
@@ -69,8 +70,9 @@ const LOG=m=>{try{fetch('/api/log',{method:'POST',body:JSON.stringify({msg:'[lok
 const BBI=u=>window.BBIMPORT?window.BBIMPORT(u):import(u);
 const iso=()=>typeof crossOriginIsolated!=='undefined'&&crossOriginIsolated;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const S={api:false,ready:false,busy:false,load:0,model:'',mem:'',ctx:+LS('ctx',2048),batch:+LS('batch',128),thr:+LS('thr',iso()?2:1),auto:LS('auto','1')==='1',crash:'',gpu:LS('gpu','0')==='1',tone:LS('tone','0')==='1',talk:false};
+const S={api:false,ready:false,busy:false,load:0,model:'',mem:'',ctx:+LS('ctx',2048),batch:+LS('batch',128),thr:+LS('thr',iso()?2:1),auto:LS('auto','1')==='1',crash:'',gpu:LS('gpu','0')==='1',tone:LS('tone','0')==='1',talk:false,compat:''};
 let W=null,abort=null,hist=[],dict=null,rec=null;
+const shown=new Set();
 const day=()=>new Date().toISOString().slice(0,10);
 const stamp=()=>new Date().toISOString().replace(/[-:T]/g,'').slice(0,14);
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -152,12 +154,14 @@ async function loadModel(force){
  try{
   pr('s','[1/3] wllama laden ...');await loadMem();
   let es=[];try{es=await J('/api/esm');SET('esm',JSON.stringify(es))}catch(e){try{es=JSON.parse(LS('esm','[]'))}catch(x){es=[]}}
-  const w=es.filter(x=>x.endsWith('.wasm'));
-  if(!w.length){pr('e','Keine wllama.wasm gefunden. In a-Shell python3 bb.py starten und bis BEREIT warten.');return}
+  const w=es.filter(x=>x.endsWith('.wasm')),main=w.filter(x=>!/\/compat\//.test(x)),comp=w.find(x=>/\/compat\//.test(x));
+  if(!main.length){pr('e','Keine wllama.wasm gefunden. In a-Shell python3 bb.py starten und bis BEREIT warten.');return}
   const mod=await BBI('/web/esm/index.js');
   if(!mod||!mod.Wllama){pr('e','wllama nicht ladbar. Details: HomeLab/.debug.log');return}
-  const pick=w.find(x=>/wasm\/wllama\.wasm$/.test(x))||w.find(x=>/wllama\.wasm$/.test(x))||w[0],cfg={default:pick},s1=w.find(x=>/single/.test(x)),mu=w.find(x=>/multi/.test(x));if(s1)cfg['single-thread/wllama.wasm']=s1;if(mu)cfg['multi-thread/wllama.wasm']=mu;
-  W=new mod.Wllama(cfg,{allowOffline:true,parallelDownloads:1,suppressNativeLog:true});pr('o','[1/3] wllama ok');
+  const def=main.find(x=>/wasm\/wllama\.wasm$/.test(x))||main[0];
+  W=new mod.Wllama({default:def},{parallelDownloads:1});
+  if(comp&&typeof W.setCompat==='function'){W.setCompat({wasm:comp});S.compat='lokal'}else S.compat='CDN'
+  pr('o','[1/3] wllama ok (Safari-Variante: '+S.compat+')');
   pr('s','[2/3] lade '+nice(m.n)+' ('+m.mb+' MB, '+m.src+') ...');const line=pr('s','      0%');let last=-1;
   SET('loading',JSON.stringify({n:m.n,mb:m.mb}));S.load=1;bar();
   const lo={n_ctx:S.ctx,n_batch:S.batch,n_threads:S.thr,progressCallback:({loaded,total})=>{const p=Math.max(1,Math.round(loaded/total*100));S.load=p;line.textContent='      '+p+'%  ('+Math.round(loaded/1048576)+' / '+Math.round(total/1048576)+' MB)';if(p>=last+25){last=p;bar()}}};
@@ -165,11 +169,12 @@ async function loadModel(force){
   await W.loadModelFromUrl(m.u,lo);
   localStorage.removeItem('bl_loading');SET('crashes',0);SET('model',m.n);S.load=0;S.ready=true;bar();LOG('Modell bereit: '+m.n);
   pr('o','[3/3] bereit: '+nice(m.n));pr('s','Schreib etwas, tippe DIKTAT oder das MIC für ein Sprachmemo.')
- }catch(e){localStorage.removeItem('bl_loading');S.load=0;bar();pr('e','Modellfehler: '+e.message);LOG('Modellfehler: '+(e&&e.stack||e))}}
+ }catch(e){localStorage.removeItem('bl_loading');S.load=0;bar();const msg=String(e&&e.message||e);pr('e','Modellfehler: '+msg+(/wasm|compat|version/i.test(msg)?'\nTipp: in a-Shell python3 bb.py --update, dann Seite neu laden.':''));LOG('Modellfehler: '+(e&&e.stack||e))}}
 async function gen(msgs,on){
  let text='';abort=new AbortController();let it=null;
- try{it=await W.createChatCompletion({messages:msgs,max_tokens:512,temperature:.4,top_k:40,top_p:.9,stream:true,abortSignal:abort.signal})}catch(e){LOG('v4-Aufruf: '+e.message);it=null}
- if(!it||!it[Symbol.asyncIterator])it=await W.createChatCompletion(msgs,{nPredict:512,sampling:{temp:.4,top_k:40,top_p:.9},stream:true,abortSignal:abort.signal});
+ try{it=await W.createChatCompletion({messages:msgs,max_tokens:512,temperature:.4,top_k:40,top_p:.9,stream:true,abortSignal:abort.signal})}catch(e){if(abort.signal.aborted)return text;LOG('v4-Aufruf: '+e.message);it=null}
+ if(it&&!it[Symbol.asyncIterator]&&it.choices&&it.choices[0]){const c=it.choices[0],t=(c.message&&c.message.content)||c.text||'';on(t);return t}
+ if(!it)it=await W.createChatCompletion(msgs,{nPredict:512,sampling:{temp:.4,top_k:40,top_p:.9},stream:true,abortSignal:abort.signal});
  try{for await(const c of it){text=c.currentText!==undefined?c.currentText:text+((c.choices&&c.choices[0]&&c.choices[0].delta&&c.choices[0].delta.content)||'');on(text)}}catch(e){if(!abort.signal.aborted)throw e}
  return text}
 function say(t,done){
@@ -177,7 +182,7 @@ function say(t,done){
  try{const u=new SpeechSynthesisUtterance(t.replace(/```[\s\S]*?```/g,' Code. ').replace(/<[^>]*>/g,' '));u.lang='de-DE';u.onend=()=>{done&&done()};u.onerror=()=>{done&&done()};speechSynthesis.speak(u)}catch(e){done&&done()}}
 async function ask(text){
  if(S.busy)return;if(!S.ready){pr('e',S.load?'Modell lädt noch '+S.load+'% ...':'Noch kein Modell geladen. Tippe MODELL.');return}
- S.busy=true;pr('u',text);hist.push({role:'user',content:text});let log='**Du:** '+text+'\n\n',spoken='';
+ S.busy=true;$('#go').classList.add('stop');$('#go').setAttribute('aria-label','Stopp');pr('u',text);hist.push({role:'user',content:text});let log='**Du:** '+text+'\n\n',spoken='';
  try{for(let r=0;r<4;r++){
   const msgs=[{role:'system',content:SYS+'\nGedaechtnis:\n'+(S.mem||'').slice(-800)},...hist.slice(-8)];const e=pr('a','');
   const full=await gen(msgs,t=>{e.textContent=t;$('#out').scrollTop=1e9});
@@ -185,7 +190,7 @@ async function ask(text){
   e.textContent=full.replace(/<tool_call>[\s\S]*$/,'').trim()||'(Werkzeug)';hist.push({role:'assistant',content:full.slice(0,1500)});
   for(const c of cs){pr('t','⚙ '+c.name+' '+JSON.stringify(c.args).slice(0,160));const res=await runTool(c.name,c.args);pr('s',res.slice(0,240)+(res.length>240?' …':''));hist.push({role:'user',content:'<tool_response>\n'+res.slice(0,2000)+'\n</tool_response>'});log+='_Werkzeug '+c.name+'_\n\n'}
  }}catch(e){pr('e','Fehler: '+e.message);LOG('Chatfehler: '+(e&&e.stack||e))}
- try{await fs.append('sessions/'+day()+'.md',log)}catch(e){}S.busy=false;
+ try{await fs.append('sessions/'+day()+'.md',log)}catch(e){}S.busy=false;$('#go').classList.remove('stop');$('#go').setAttribute('aria-label','Senden');
  say(spoken,()=>{if(S.talk)setTimeout(diktat,300)})}
 const MICERR='Mikrofon nicht verfügbar. Mögliche Ursachen: Aufnahme läuft noch (MIC tippen = Stopp), Safari-Mikrofonfreigabe für diese Seite fehlt, oder die Diktierfunktion ist aus (Einstellungen › Allgemein › Tastatur).';
 function diktat(){
@@ -225,16 +230,17 @@ async function saveMemo(blob,type,sec){
  const ext=/mp4/.test(type)?'m4a':'webm',m={id:Date.now(),path:'inbox/audio/memo-'+stamp()+'.'+ext,type,blob,size:blob.size,sec,t:Date.now(),text:'',synced:false};
  await mput(m);if(S.api)await upload(m);card(m);return m}
 function card(m){
- const el=document.createElement('div');el.className='l memo';const url=URL.createObjectURL(m.blob);
+ shown.add(m.id);
+ const el=document.createElement('div');el.className='l memo';el.id='memo'+m.id;const url=URL.createObjectURL(m.blob);
  el.innerHTML='<div class="mh">SPRACHMEMO '+fmt(m.sec)+' <span class="st"></span></div><audio controls playsinline src="'+url+'"></audio><div class="mb"></div><div class="tx"></div>';
  const st=el.querySelector('.st'),mb=el.querySelector('.mb'),tx=el.querySelector('.tx');
  const state=()=>{st.textContent=Math.round(m.size/1024)+' KB · '+(m.synced?'auf Server':'nur auf diesem iPhone')};state();
  if(m.text)tx.textContent=m.text;
  const add=(t,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=fn;mb.appendChild(b);return b};
  add('TEXT',async()=>{tx.textContent='Transkription läuft (Whisper, experimentell) ...';try{m.text=await whisper(m,tx);await mput(m);tx.textContent=m.text||'(nichts erkannt)'}catch(e){tx.textContent='Whisper-Fehler: '+e.message;LOG('Whisper: '+(e&&e.stack||e))}});
- add('AN CHAT',()=>{const t=m.text||tx.textContent;if(!m.text){pr('e','Noch kein Text. Erst TEXT tippen.');return}$('#in').value=t;$('#in').focus()});
+ add('AN CHAT',()=>{if(!m.text){pr('e','Noch kein Text. Erst TEXT tippen.');return}$('#in').value=m.text;$('#in').focus()});
  add('TEILEN',async()=>{const f=new File([m.blob],m.path.split('/').pop(),{type:m.type});try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=url;a.download=f.name;a.click()}}catch(e){if(e.name!=='AbortError')pr('e','Teilen fehlgeschlagen: '+e.message)}});
- add('LÖSCHEN',async()=>{if(!confirm('Memo löschen?'))return;await mdel(m.id);el.remove()});
+ add('LÖSCHEN',async()=>{if(!confirm('Memo löschen?'))return;await mdel(m.id);shown.delete(m.id);el.remove()});
  if(!m.synced)m._st=setInterval(()=>{if(m.synced){state();clearInterval(m._st)}},3000);
  $('#out').appendChild(el);$('#out').scrollTop=1e9}
 let asr=null;
@@ -252,7 +258,7 @@ async function modelSheet(){
  const ms=await models();
  sheet('MODELL WÄHLEN',ms.map(m=>({t:nice(m.n)+'  ·  '+m.mb+' MB',s:m.note+(m.n===S.model&&S.ready?' · GELADEN':'')+(bad().includes(m.n)?' · ZULETZT ABGESTÜRZT, lädt mit kleinerem Kontext':'')+(m.mb>=1800&&!(m.n===S.model&&S.ready)?' · groß, Safari kann es beenden':''),on:m.n===S.model&&S.ready,fn:()=>switchModel(m)})))}
 function switchModel(m){const b=bad().filter(x=>x!==m.n);SET('bad',JSON.stringify(b));SET('model',m.n);SET('forced',m.n);SET('crashes',0);SET('auto','1');pr('s','Seite lädt neu mit '+nice(m.n)+' ...');setTimeout(()=>location.reload(),300)}
-async function memoList(){const l=(await mall())||[];if(!l.length)return pr('s','Keine Memos gespeichert. Tippe das MIC unten links.');l.sort((x,y)=>x.t-y.t).forEach(card)}
+async function memoList(){const l=((await mall())||[]).sort((x,y)=>x.t-y.t);if(!l.length)return pr('s','Keine Memos gespeichert. Tippe das MIC unten links.');const neu=l.filter(m=>!shown.has(m.id));if(!neu.length){const last=document.getElementById('memo'+l[l.length-1].id);if(last)last.scrollIntoView({block:'center'});return pr('s',l.length+' Memo(s) sind schon im Verlauf sichtbar.')}neu.forEach(card)}
 function moreSheet(){
  sheet('MEHR',[
   {t:'TON '+(S.tone?'AUS':'AN'),s:'Antworten vorlesen',fn:()=>{S.tone=!S.tone;SET('tone',S.tone?'1':'0');bar();pr('s','Ton '+(S.tone?'an':'aus'))}},
@@ -260,7 +266,7 @@ function moreSheet(){
   {t:'DATEIEN',s:'HomeLab und lokale Kopie',fn:async()=>{const l=await fs.list();pr('s',l.length?l.map(x=>x.path+'  '+x.size+' B').join('\n'):'(leer)')}},
   {t:'GEDÄCHTNIS',s:'Dauerhafte Notizen des Assistenten',fn:()=>pr('s',S.mem||'(leer)')},
   {t:'EXPORT',s:'Zip für Hermes (braucht Server)',fn:async()=>{if(!S.api)return pr('e','Export braucht den Server.');const x=await P('/api/export',{});pr('o','Export: '+(x.path||x.error))}},
-  {t:'DIAGNOSE',s:'Technische Werte',fn:async()=>{const s={origin:location.origin,isolated:iso(),webgpu:!!navigator.gpu,gpu_genutzt:S.gpu,sprache:!!SR,mediarecorder:!!window.MediaRecorder,modell:S.model,bereit:S.ready,server:S.api,ctx:S.ctx,batch:S.batch,threads:S.thr,abgestuerzt:bad(),memos:((await mall())||[]).length,ram:window.BBMEM?window.BBMEM.estimate():null};if(S.api){try{s.server_info=await J('/api/diag')}catch(e){}}pr('s',JSON.stringify(s,null,1))}},
+  {t:'DIAGNOSE',s:'Technische Werte',fn:async()=>{const s={origin:location.origin,isolated:iso(),webgpu:!!navigator.gpu,gpu_genutzt:S.gpu,sprache:!!SR,mediarecorder:!!window.MediaRecorder,modell:S.model,bereit:S.ready,safari_wasm:S.compat,server:S.api,ctx:S.ctx,batch:S.batch,threads:S.thr,abgestuerzt:bad(),memos:((await mall())||[]).length,build:LS('build',''),ram:window.BBMEM?window.BBMEM.estimate():null};if(S.api){try{s.server_info=await J('/api/diag')}catch(e){}}pr('s',JSON.stringify(s,null,1))}},
   {t:'VERLAUF LEEREN',s:'Neues Gespräch beginnen',fn:()=>{hist=[];pr('s','Verlauf geleert.')}},
   {t:'ABSTURZ-SPERRE LÖSCHEN',s:'Setzt Absturzzähler und RAM-Lernwerte zurück',fn:()=>{['bad','crashes','loading','forced'].forEach(k=>localStorage.removeItem('bl_'+k));['bbLimit','bbCrash','bbLoading','bbLastEst'].forEach(k=>localStorage.removeItem(k));SET('auto','1');pr('o','Zurückgesetzt. Tippe MODELL.')}},
   {t:'CACHE ZURÜCKSETZEN',s:'Service Worker und Seitencache löschen, Seite neu laden',fn:async()=>{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k);pr('s','Cache gelöscht. Seite lädt neu ...');setTimeout(()=>location.reload(),500)}}])}

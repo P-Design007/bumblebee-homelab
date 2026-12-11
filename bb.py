@@ -10,6 +10,7 @@ def log(m):
     except Exception:pass
 os.chdir(HERE);sys.path.insert(0,HERE)
 WLLAMA_URL=os.environ.get("BB_WLLAMA_URL","https://registry.npmjs.org/@wllama/wllama/-/wllama-4.0.0.tgz")
+COMPAT_URL=os.environ.get("BB_COMPAT_URL","https://registry.npmjs.org/@wllama/wllama-compat/-/wllama-compat-4.0.0.tgz")
 RAW=os.environ.get("BB_RAW","https://raw.githubusercontent.com/P-Design007/bumblebee-homelab/clean-chat/")
 FILES=["bumblebee_lab.py","web/lokal.html","web/theme.js","web/transform.js","web/bbimport.js","web/memguard.js","web/sw.js","README.md","bb.py"]
 BUILD_FILES=["web/lokal.html","web/theme.js","web/transform.js","web/bbimport.js","web/memguard.js","web/sw.js"]
@@ -99,16 +100,10 @@ def esm_bad():
             else:ok=True
             if not ok:bad.append(f)
     return bad
-def heal_wllama():
+def pull(url,prefix,dest,exts):
     import urllib.request,tarfile
-    d=os.path.join(HERE,"web","esm");os.makedirs(d,exist_ok=True)
-    bad=esm_bad()
-    wasm=[n for _,_,fs in os.walk(d) for n in fs if n.endswith(".wasm")]
-    if not bad and os.path.exists(os.path.join(d,"index.js")) and wasm:return "wllama ok"
-    for f in bad:os.remove(f)
-    log("2b wllama fehlt oder ist defekt, lade "+WLLAMA_URL)
-    tmp=os.path.join(HERE,"wllama.tgz.tmp")
-    r=urllib.request.urlopen(WLLAMA_URL,timeout=60)
+    tmp=os.path.join(HERE,"pkg.tgz.tmp")
+    r=urllib.request.urlopen(url,timeout=60)
     total=int(r.headers.get("Content-Length") or 0);got=0;last=time.time()
     with open(tmp,"wb") as f:
         while True:
@@ -120,12 +115,27 @@ def heal_wllama():
     n=0
     with tarfile.open(tmp,"r:gz") as t:
         for m in t.getmembers():
-            if m.isfile() and m.name.startswith("package/esm/") and m.name.endswith((".js",".mjs",".wasm")):
-                out=os.path.join(d,m.name[len("package/esm/"):]);os.makedirs(os.path.dirname(out),exist_ok=True)
+            if m.isfile() and m.name.startswith(prefix) and m.name.endswith(exts):
+                out=os.path.join(dest,m.name[len(prefix):]);os.makedirs(os.path.dirname(out),exist_ok=True)
                 with open(out,"wb") as f:f.write(t.extractfile(m).read())
                 n+=1
     os.remove(tmp)
-    return "wllama geladen: %d Dateien"%n
+    return n
+def heal_wllama():
+    d=os.path.join(HERE,"web","esm");os.makedirs(d,exist_ok=True)
+    for f in esm_bad():os.remove(f)
+    cdir=os.path.join(d,"compat","wasm")
+    main_ok=os.path.exists(os.path.join(d,"index.js")) and any(n.endswith(".wasm") for r,_,fs in os.walk(d) if "compat" not in r for n in fs)
+    compat_ok=os.path.exists(os.path.join(cdir,"wllama.wasm"))
+    msgs=[]
+    if not main_ok:
+        log("2b wllama fehlt oder ist defekt, lade "+WLLAMA_URL)
+        msgs.append("wllama geladen: %d Dateien"%pull(WLLAMA_URL,"package/esm/",d,(".js",".mjs",".wasm")))
+    if not compat_ok:
+        log("2b Safari-Variante (compat) fehlt, lade "+COMPAT_URL)
+        try:msgs.append("compat geladen: %d Dateien"%pull(COMPAT_URL,"package/wasm/",cdir,(".wasm",)))
+        except Exception as e:msgs.append("compat nicht geladen ("+repr(e)+"), Safari holt sie dann aus dem Netz")
+    return "; ".join(msgs) or "wllama ok"
 def check_esm():
     d=os.path.join(HERE,"web","esm");out=[]
     for root,_,files in os.walk(d):
