@@ -43,13 +43,21 @@ button:active,button.on{background:var(--y);color:#000}
 .hx svg{width:26px;height:26px}.hx:active{background:#fff}
 #mic.rec{background:var(--r);color:#fff;animation:p 1s infinite}
 @keyframes p{50%{filter:brightness(1.5)}}
+#sheet{position:fixed;inset:0;z-index:20;display:none;background:rgba(0,0,0,.62);align-items:flex-end}
+#sheet.on{display:flex}
+#sp{width:100%;max-height:78dvh;overflow:auto;background:var(--pn);border-top:4px solid var(--y);padding:14px 14px calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;gap:8px}
+#sp h3{margin:0 0 4px;font:800 13px var(--m);letter-spacing:.16em;color:var(--y)}
+button.row{width:100%;min-height:58px;padding:8px 14px;text-align:left;white-space:normal;letter-spacing:.04em;font-size:13px}
+button.row small{display:block;margin-top:2px;color:var(--st);font:600 11px/1.35 var(--m);letter-spacing:0}
+button.row.on small{color:#000}
 @media (prefers-reduced-motion:reduce){#mic.rec{animation:none}}
 @supports not (clip-path:polygon(0 0)){.u,.a,.t,.o,.e,.memo,button,.chip{border-radius:4px}}
 </style></head><body>
 <header><div class="emb"></div><div class="ttl"><b>BUMBLEBEE</b><small>AUTOBOT TERMINAL // LOKAL</small></div><div id="chips"></div></header><div class="haz"></div>
 <div id="out"></div>
-<div id="dock"><div id="keys"><button data-c="/diktat" id="kdik">DIKTAT</button><button data-c="/gespraech" id="kges">GESPRÄCH</button><button data-c="/memos">MEMOS</button><button data-c="/modelle">MODELLE</button><button data-c="/dateien">DATEIEN</button><button data-c="/diag">DIAGNOSE</button><button data-c="/hilfe">HILFE</button><button data-c="/neu">NEU</button></div>
-<form id="f"><button type="button" class="hx" id="mic" aria-label="Sprachmemo aufnehmen"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg></button><div id="inw"><textarea id="in" rows="1" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Nachricht, MIC oder /hilfe"></textarea></div><button class="hx" id="go" aria-label="Senden"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 11.5 20 3l-5 18-3.5-7.5z"/></svg></button></form></div>
+<div id="dock"><div id="keys"><button id="kdik">DIKTAT</button><button id="kges">GESPRÄCH</button><button id="kmod">MODELL</button><button id="kmem">MEMOS</button><button id="kmeh">MEHR</button></div>
+<form id="f"><button type="button" class="hx" id="mic" aria-label="Sprachmemo aufnehmen"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg></button><div id="inw"><textarea id="in" rows="1" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Nachricht schreiben"></textarea></div><button class="hx" id="go" aria-label="Senden"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 11.5 20 3l-5 18-3.5-7.5z"/></svg></button></form></div>
+<div id="sheet"><div id="sp"></div></div>
 <script src="/web/bbimport.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -61,11 +69,12 @@ const LOG=m=>{try{fetch('/api/log',{method:'POST',body:JSON.stringify({msg:'[lok
 const BBI=u=>window.BBIMPORT?window.BBIMPORT(u):import(u);
 const iso=()=>typeof crossOriginIsolated!=='undefined'&&crossOriginIsolated;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const S={api:false,ready:false,busy:false,load:0,model:'',mem:'',ctx:+LS('ctx',2048),batch:+LS('batch',128),thr:+LS('thr',iso()?2:1),budget:+LS('budget',1100),auto:LS('auto','1')==='1',crash:'',gpu:LS('gpu','0')==='1',tone:LS('tone','0')==='1',talk:false};
+const S={api:false,ready:false,busy:false,load:0,model:'',mem:'',ctx:+LS('ctx',2048),batch:+LS('batch',128),thr:+LS('thr',iso()?2:1),auto:LS('auto','1')==='1',crash:'',gpu:LS('gpu','0')==='1',tone:LS('tone','0')==='1',talk:false};
 let W=null,abort=null,hist=[],dict=null,rec=null;
 const day=()=>new Date().toISOString().slice(0,10);
 const stamp=()=>new Date().toISOString().replace(/[-:T]/g,'').slice(0,14);
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const nice=n=>n.replace(/\.gguf$/i,'').replace(/-q4_k_m$/i,'');
 function pr(c,t){const d=document.createElement('div');d.className='l '+c;d.textContent=t;$('#out').appendChild(d);$('#out').scrollTop=1e9;return d}
 function show(el,text){
  if(!text.includes('```')){el.textContent=text;return}
@@ -76,11 +85,11 @@ function show(el,text){
   pre.appendChild(b);pre.appendChild(document.createTextNode(code));el.appendChild(pre)})}
 function chip(cls,t){return '<span class="chip '+cls+'">'+t+'</span>'}
 function bar(){
- const nm=S.model.replace(/\.gguf$/i,'');
- const m=S.ready?chip('ok',nm):S.load?chip('wa',nm+' '+S.load+'%'):chip('er','KEIN MODELL');
+ const nm=nice(S.model);
+ const m=S.ready?chip('ok',nm):S.load?chip('wa',nm+' '+S.load+'%'):chip('er',S.model?nm+' AUS':'KEIN MODELL');
  $('#chips').innerHTML=m+chip(S.api?'ok':'wa','SERVER '+(S.api?'AN':'AUS'))+chip('','CTX '+S.ctx+' · THR '+S.thr+(S.gpu?' · GPU':''))+(S.tone?chip('ok','TON'):'')}
 const bad=()=>{try{return JSON.parse(LS('bad','[]'))}catch(e){return[]}};
-(function(){const c=LS('loading','');if(!c)return;localStorage.removeItem('bl_loading');try{const o=JSON.parse(c),b=bad();if(!b.includes(o.n))b.push(o.n);SET('bad',JSON.stringify(b));const n=+LS('crashes',0)+1;SET('crashes',n);S.budget=Math.max(150,Math.floor(o.mb*.6));SET('budget',S.budget);if(n>=2){S.auto=false;SET('auto','0')}S.crash='Safari wurde beim Laden von '+o.n+' beendet. Modell gesperrt, Budget '+S.budget+' MB.'+(n>=2?' Autoload AUS. /laden startet manuell.':'')}catch(e){}})();
+(function(){const c=LS('loading','');if(!c)return;localStorage.removeItem('bl_loading');try{const o=JSON.parse(c),b=bad();if(!b.includes(o.n))b.push(o.n);SET('bad',JSON.stringify(b));const n=+LS('crashes',0)+1;SET('crashes',n);if(n>=2){S.auto=false;SET('auto','0')}S.crash='Safari wurde beim Laden von '+nice(o.n)+' beendet. Tippe MODELL, um es erneut zu laden (dann mit kleinerem Kontext) oder ein kleineres zu wählen.'}catch(e){}})();
 const IDB=new Promise((ok,no)=>{const r=indexedDB.open('bl1',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('f'))d.createObjectStore('f',{keyPath:'path'});if(!d.objectStoreNames.contains('m'))d.createObjectStore('m',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const txs=async(st,m,fn)=>{const db=await IDB;return new Promise((ok,no)=>{const t=db.transaction(st,m),s=t.objectStore(st),r=fn(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
 const tx=(m,fn)=>txs('f',m,fn);
@@ -102,11 +111,13 @@ async function ping(){let ok=false;try{const c=new AbortController(),t=setTimeou
 async function remember(f){const line='- '+day()+': '+f+'\n';S.mem=(S.mem||'')+line;await fs.append('MEMORY.md',line);bar()}
 const HF='https://huggingface.co/';
 const CAT=[
- {n:'granite-4.0-1b-q4_k_m.gguf',mb:1045,u:HF+'ibm-granite/granite-4.0-1b-GGUF/resolve/main/granite-4.0-1b-Q4_K_M.gguf',note:'Code und Deutsch'},
- {n:'qwen2.5-coder-1.5b-q4_k_m.gguf',mb:986,u:HF+'bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',note:'Code'},
- {n:'llama-3.2-3b-q4_k_m.gguf',mb:1926,u:HF+'bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',note:'3B, Deutsch, kann Safari beenden'}];
+ {n:'granite-4.0-1b-q4_k_m.gguf',mb:1045,u:HF+'ibm-granite/granite-4.0-1b-GGUF/resolve/main/granite-4.0-1b-Q4_K_M.gguf',note:'1B · Code und Deutsch · schnell'},
+ {n:'qwen2.5-coder-1.5b-q4_k_m.gguf',mb:986,u:HF+'bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',note:'1.5B · Code'},
+ {n:'qwen2.5-coder-3b-q4_k_m.gguf',mb:1840,u:HF+'bartowski/Qwen2.5-Coder-3B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf',note:'3B · Code · beste Qualität für Programmieren'},
+ {n:'qwen2.5-3b-instruct-q4_k_m.gguf',mb:1840,u:HF+'bartowski/Qwen2.5-3B-Instruct-GGUF/resolve/main/Qwen2.5-3B-Instruct-Q4_K_M.gguf',note:'3B · Allgemein und Deutsch'},
+ {n:'llama-3.2-3b-q4_k_m.gguf',mb:1926,u:HF+'bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',note:'3B · Deutsch'}];
 async function models(){let sv=[];try{sv=await J('/api/models');SET('models',JSON.stringify(sv))}catch(e){try{sv=JSON.parse(LS('models','[]'))}catch(x){sv=[]}}
- const o=sv.filter(m=>m.mb<=4000&&m.mb>=500).map(m=>({n:m.name,mb:m.mb,u:location.origin+'/'+m.name,src:'lokal',note:''}));
+ const o=sv.filter(m=>m.mb<=4000&&m.mb>=500).map(m=>({n:m.name,mb:m.mb,u:location.origin+'/'+m.name,src:'lokal',note:'liegt auf dem iPhone'}));
  CAT.forEach(c=>{if(!o.some(x=>x.n.toLowerCase()===c.n))o.push(Object.assign({src:'HF'},c))});return o.sort((a,b)=>a.mb-b.mb)}
 const TOOLS=[{name:'list_files',description:'Listet alle Dateien im HomeLab.',parameters:{type:'object',properties:{}}},{name:'read_file',description:'Liest eine Datei.',parameters:{type:'object',properties:{path:{type:'string'}},required:['path']}},{name:'write_file',description:'Schreibt eine Datei (ueberschreibt).',parameters:{type:'object',properties:{path:{type:'string'},content:{type:'string'}},required:['path','content']}},{name:'search_files',description:'Sucht Text in allen Dateien.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}},{name:'remember',description:'Merkt einen dauerhaften Fakt im Gedaechtnis.',parameters:{type:'object',properties:{fact:{type:'string'}},required:['fact']}},{name:'run_python',description:'Fuehrt eine .py-Datei aus (Nutzer muss bestaetigen).',parameters:{type:'object',properties:{path:{type:'string'}},required:['path']}},{name:'record_speech',description:'Nimmt Sprache vom Mikrofon auf (duration Sekunden, 1 bis 120). Mit transcribe=true wird mitgeschrieben und der Text zurueckgegeben, sonst wird ein Audio-Memo gespeichert.',parameters:{type:'object',properties:{duration:{type:'number'},transcribe:{type:'boolean'}},required:['duration']}}];
 const SYS='Du bist Bumblebee, ein Assistent fuer Programmierung und Alltag. Antworte immer auf Deutsch, kurz und praezise. Code steht in Codebloecken.\nDu kannst keine Audiodateien hoeren. Behaupte nie, ein Memo gehoert oder abgespielt zu haben. Ein Memo wird nur ueber ein Transkript lesbar.\nDu darfst Werkzeuge aufrufen:\n<tools>\n'+JSON.stringify(TOOLS)+'\n</tools>\nFuer einen Aufruf antworte nur mit:\n<tool_call>\n{"name": "<funktionsname>", "arguments": {<argumente>}}\n</tool_call>\nDanach bekommst du das Ergebnis und antwortest dem Nutzer. Ohne Werkzeug antworte normal. Pfade sind relativ zum HomeLab, ohne "..".';
@@ -134,9 +145,10 @@ function loadMem(){
   if(window.BBREADY)await window.BBREADY;LOG('RAM-Autopilot aktiv')}catch(e){LOG('RAM-Autopilot aus: '+e.message)}})();
  return memReady}
 async function loadModel(force){
- const ms=await models();let m=ms.find(x=>x.n===force)||ms.find(x=>x.n===LS('model','')&&!bad().includes(x.n))||ms.find(x=>x.mb<=S.budget&&!bad().includes(x.n))||ms.find(x=>!bad().includes(x.n))||ms[0];
+ const ms=await models();const saved=LS('model','');
+ const m=ms.find(x=>x.n===force)||ms.find(x=>x.n===saved&&!bad().includes(x.n))||(saved&&ms.find(x=>x.n===saved)?null:ms.find(x=>!bad().includes(x.n)));
+ if(!m){S.model=saved;bar();pr('s','Tippe MODELL und wähle ein Modell.');return}
  S.model=m.n;bar();
- if(m.mb>S.budget&&!force){pr('e','Modell '+m.n+' ('+m.mb+' MB) liegt über dem Budget '+S.budget+' MB. Mit /modell '+m.n+' bewusst laden oder /budget erhöhen.');return}
  try{
   pr('s','[1/3] wllama laden ...');await loadMem();
   let es=[];try{es=await J('/api/esm');SET('esm',JSON.stringify(es))}catch(e){try{es=JSON.parse(LS('esm','[]'))}catch(x){es=[]}}
@@ -146,13 +158,13 @@ async function loadModel(force){
   if(!mod||!mod.Wllama){pr('e','wllama nicht ladbar. Details: HomeLab/.debug.log');return}
   const pick=w.find(x=>/wasm\/wllama\.wasm$/.test(x))||w.find(x=>/wllama\.wasm$/.test(x))||w[0],cfg={default:pick},s1=w.find(x=>/single/.test(x)),mu=w.find(x=>/multi/.test(x));if(s1)cfg['single-thread/wllama.wasm']=s1;if(mu)cfg['multi-thread/wllama.wasm']=mu;
   W=new mod.Wllama(cfg,{allowOffline:true,parallelDownloads:1,suppressNativeLog:true});pr('o','[1/3] wllama ok');
-  pr('s','[2/3] lade '+m.n+' ('+m.mb+' MB, '+m.src+') ...');const line=pr('s','      0%');let last=-1;
+  pr('s','[2/3] lade '+nice(m.n)+' ('+m.mb+' MB, '+m.src+') ...');const line=pr('s','      0%');let last=-1;
   SET('loading',JSON.stringify({n:m.n,mb:m.mb}));S.load=1;bar();
   const lo={n_ctx:S.ctx,n_batch:S.batch,n_threads:S.thr,progressCallback:({loaded,total})=>{const p=Math.max(1,Math.round(loaded/total*100));S.load=p;line.textContent='      '+p+'%  ('+Math.round(loaded/1048576)+' / '+Math.round(total/1048576)+' MB)';if(p>=last+25){last=p;bar()}}};
   if(!S.gpu)lo.n_gpu_layers=0;
   await W.loadModelFromUrl(m.u,lo);
   localStorage.removeItem('bl_loading');SET('crashes',0);SET('model',m.n);S.load=0;S.ready=true;bar();LOG('Modell bereit: '+m.n);
-  pr('o','[3/3] bereit: '+m.n);pr('s','Schreib etwas, tippe DIKTAT oder das MIC für ein Sprachmemo. /hilfe zeigt alle Befehle.')
+  pr('o','[3/3] bereit: '+nice(m.n));pr('s','Schreib etwas, tippe DIKTAT oder das MIC für ein Sprachmemo.')
  }catch(e){localStorage.removeItem('bl_loading');S.load=0;bar();pr('e','Modellfehler: '+e.message);LOG('Modellfehler: '+(e&&e.stack||e))}}
 async function gen(msgs,on){
  let text='';abort=new AbortController();let it=null;
@@ -164,7 +176,7 @@ function say(t,done){
  if(!S.tone||!window.speechSynthesis||!t.trim()){done&&done();return}
  try{const u=new SpeechSynthesisUtterance(t.replace(/```[\s\S]*?```/g,' Code. ').replace(/<[^>]*>/g,' '));u.lang='de-DE';u.onend=()=>{done&&done()};u.onerror=()=>{done&&done()};speechSynthesis.speak(u)}catch(e){done&&done()}}
 async function ask(text){
- if(S.busy)return;if(!S.ready){pr('e',S.load?'Modell lädt noch '+S.load+'% ...':'Noch kein Modell geladen. /laden');return}
+ if(S.busy)return;if(!S.ready){pr('e',S.load?'Modell lädt noch '+S.load+'% ...':'Noch kein Modell geladen. Tippe MODELL.');return}
  S.busy=true;pr('u',text);hist.push({role:'user',content:text});let log='**Du:** '+text+'\n\n',spoken='';
  try{for(let r=0;r<4;r++){
   const msgs=[{role:'system',content:SYS+'\nGedaechtnis:\n'+(S.mem||'').slice(-800)},...hist.slice(-8)];const e=pr('a','');
@@ -183,8 +195,9 @@ function diktat(){
  const r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=false;dict=r;let txt='';$('#kdik').classList.add('on');
  r.onresult=e=>{txt='';for(const x of e.results)txt+=x[0].transcript;$('#in').value=txt};
  r.onerror=e=>{LOG('Diktat: '+e.error);pr('e','Diktat-Fehler: '+e.error+(e.error==='audio-capture'||e.error==='not-allowed'?'\n'+MICERR:''));S.talk=false;$('#kges').classList.remove('on')};
- r.onend=()=>{dict=null;$('#kdik').classList.remove('on');const t=txt.trim();if(t){$('#in').value='';submit(t)}};
+ r.onend=()=>{dict=null;$('#kdik').classList.remove('on');const t=txt.trim();if(t){$('#in').value='';ask(t)}};
  try{r.start()}catch(e){dict=null;$('#kdik').classList.remove('on');pr('e','Diktat startet nicht: '+e.message)}}
+function toggleTalk(){S.talk=!S.talk;$('#kges').classList.toggle('on',S.talk);if(S.talk){S.tone=true;SET('tone','1');bar();pr('s','Gespräch an: sprich nach dem Signal, die Antwort wird vorgelesen. Nochmal GESPRÄCH tippen beendet es.');diktat()}else pr('s','Gespräch aus.')}
 function listenText(sec){return new Promise(ok=>{
  if(!SR){pr('e','Spracherkennung nicht verfügbar.');ok('FEHLER: Spracherkennung nicht verfuegbar');return}
  if(rec||dict){ok('FEHLER: Mikrofon belegt');return}
@@ -230,45 +243,40 @@ async function whisper(m,tx){
  tx.textContent='Dekodiere Audio ...';const AC=window.AudioContext||window.webkitAudioContext,ctx=new AC({sampleRate:16000});
  const buf=await ctx.decodeAudioData(await m.blob.arrayBuffer());const pcm=buf.getChannelData(0);try{ctx.close()}catch(e){}
  tx.textContent='Erkenne Sprache ...';const r=await asr(pcm,{language:'german',task:'transcribe',chunk_length_s:30,stride_length_s:5});return (r.text||'').trim()}
-const HELP='Befehle:\n/hilfe  /neu  /clear\nMIC (Taste unten links)  Sprachmemo, nochmal tippen = Stopp\n/memo [sek] [text]  Memo mit Dauer, mit "text" wird mitgeschrieben\n/memos  alle Memos auf diesem iPhone\n/diktat  Sprache zu Text, sendet nach der Pause\n/gespraech an|aus  Diktat, Antwort vorlesen, wieder zuhören\n/ton an|aus  Antworten vorlesen\n/modelle  /modell <nr|name>  /laden  /gpu an|aus\n/ctx N  /threads N  /batch N  /budget MB  (gilt nach Neuladen)\n/dateien  /cat <pfad>  /rm <pfad>  /suche <text>  /ausfuehren <pfad>\n/mem [text]  Gedächtnis   /export  Zip für Hermes\n/server  /diag  /reset  (Cache und Service Worker löschen)';
-async function cmd(line){
- const [c,...r]=line.trim().split(/\s+/),a=r.join(' ');
- if(c==='/hilfe')return pr('s',HELP);
- if(c==='/clear'){$('#out').textContent='';return}
- if(c==='/neu'){hist=[];return pr('s','Verlauf geleert.')}
- if(c==='/diktat')return diktat();
- if(c==='/memo'||c==='/aufnahme'){const n=parseInt(r[0],10)||0,tx=/text/i.test(a);if(tx)return pr('s',await listenText(n||15));return recordMemo(n||0)}
- if(c==='/memos'){const l=(await mall())||[];if(!l.length)return pr('s','Keine Memos gespeichert. Tippe MIC.');l.sort((x,y)=>x.t-y.t).forEach(card);return}
- if(c==='/ton'){S.tone=a?/an|ein|on/i.test(a):!S.tone;SET('tone',S.tone?'1':'0');bar();return pr('s','Ton '+(S.tone?'an':'aus'))}
- if(c==='/gespraech'){S.talk=a?/an|ein|on/i.test(a):!S.talk;$('#kges').classList.toggle('on',S.talk);if(S.talk){S.tone=true;SET('tone','1');bar();pr('s','Gespräch an: sprich nach dem Signal, die Antwort wird vorgelesen.');return diktat()}return pr('s','Gespräch aus.')}
- if(c==='/gpu'){S.gpu=a?/an|ein|on/i.test(a):!S.gpu;SET('gpu',S.gpu?'1':'0');bar();return pr('s','GPU '+(S.gpu?'an':'aus')+'. Gilt nach Neuladen. Bei Abstürzen wieder aus.')}
- if(c==='/modelle'){const ms=await models();ms.forEach((m,i)=>pr(m.n===S.model?'o':'s',(i+1)+'. '+m.n+' · '+m.mb+' MB · '+m.src+(m.note?' · '+m.note:'')+(bad().includes(m.n)?' · GESPERRT':m.mb>S.budget?' · über Budget':'')));return pr('s','Budget '+S.budget+' MB. /modell <nr|name> lädt neu.')}
- if(c==='/modell'){const ms=await models();const f=ms[+a-1]||ms.find(x=>x.n.includes(a.toLowerCase()));if(!f)return pr('e','Nicht gefunden. /modelle');SET('model',f.n);SET('forced',f.n);pr('s','Seite lädt neu mit '+f.n+' ...');setTimeout(()=>location.reload(),400);return}
- if(c==='/laden'){if(S.ready)return pr('s','Schon geladen.');localStorage.removeItem('bl_bad');S.auto=true;SET('auto','1');return loadModel()}
- if(['/ctx','/threads','/batch','/budget'].includes(c)){const k={'/ctx':['ctx','ctx'],'/threads':['thr','thr'],'/batch':['batch','batch'],'/budget':['budget','budget']}[c];if(!+a)return pr('e','Zahl fehlt, z.B. '+c+' 2');S[k[1]]=+a;SET(k[0],+a);bar();return pr('s',c.slice(1)+' = '+a+(c==='/budget'?'':'. Gilt nach Neuladen der Seite.'))}
- if(c==='/dateien'){const l=await fs.list();return pr('s',l.length?l.map(x=>x.path+'  '+x.size+' B').join('\n'):'(leer)')}
- if(c==='/cat'){const t=await fs.read(a);return t===null?pr('e','nicht gefunden'):pr('a',t.slice(0,4000))}
- if(c==='/rm'){await fs.del(a);return pr('s','gelöscht: '+a)}
- if(c==='/suche')return pr('s',await runTool('search_files',{query:a}));
- if(c==='/ausfuehren')return pr('s',await runTool('run_python',{path:a}));
- if(c==='/mem'){if(a){await remember(a);return pr('o','gemerkt')}return pr('s',S.mem||'(leer)')}
- if(c==='/export'){if(!S.api)return pr('e','Export braucht den Server.');const x=await P('/api/export',{});return pr('o','Export: '+(x.path||x.error)+' ('+Math.round((x.size||0)/1024)+' KB), liegt unter HomeLab/outbox')}
- if(c==='/server'){await ping();return pr(S.api?'o':'e',S.api?'Server erreichbar.':'Server nicht erreichbar. a-Shell wurde von iOS angehalten oder bb.py läuft nicht. Der Chat und Memos laufen trotzdem.')}
- if(c==='/diag'){const s={origin:location.origin,isolated:iso(),webgpu:!!navigator.gpu,gpu_genutzt:S.gpu,sprache:!!SR,mediarecorder:!!window.MediaRecorder,modell:S.model,bereit:S.ready,server:S.api,budget:S.budget,ctx:S.ctx,batch:S.batch,threads:S.thr,gesperrt:bad(),memos:((await mall())||[]).length,ram:window.BBMEM?window.BBMEM.estimate():null};if(S.api){try{s.server_info=await J('/api/diag')}catch(e){}}return pr('s',JSON.stringify(s,null,1))}
- if(c==='/reset'){for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k);['bl_bad','bl_crashes','bl_loading','bl_forced'].forEach(k=>localStorage.removeItem(k));pr('s','Cache gelöscht. Seite lädt neu ...');return setTimeout(()=>location.reload(),500)}
- pr('e','Unbekannter Befehl. /hilfe')}
-function submit(t){t=t.trim();if(!t)return;if(t[0]==='/'){pr('u',t);cmd(t).catch(e=>pr('e','Fehler: '+e.message))}else ask(t)}
+function closeSheet(){$('#sheet').classList.remove('on')}
+function sheet(title,items){
+ const p=$('#sp');p.innerHTML='';const h=document.createElement('h3');h.textContent=title;p.appendChild(h);
+ items.forEach(it=>{const b=document.createElement('button');b.type='button';b.className='row'+(it.on?' on':'');const l=document.createElement('span');l.textContent=it.t;if(it.s){const s=document.createElement('small');s.textContent=it.s;l.appendChild(s)}b.appendChild(l);b.onclick=()=>{closeSheet();it.fn()};p.appendChild(b)});
+ const c=document.createElement('button');c.type='button';c.className='row';c.textContent='SCHLIESSEN';c.onclick=closeSheet;p.appendChild(c);$('#sheet').classList.add('on')}
+async function modelSheet(){
+ const ms=await models();
+ sheet('MODELL WÄHLEN',ms.map(m=>({t:nice(m.n)+'  ·  '+m.mb+' MB',s:m.note+(m.n===S.model&&S.ready?' · GELADEN':'')+(bad().includes(m.n)?' · ZULETZT ABGESTÜRZT, lädt mit kleinerem Kontext':'')+(m.mb>=1800&&!(m.n===S.model&&S.ready)?' · groß, Safari kann es beenden':''),on:m.n===S.model&&S.ready,fn:()=>switchModel(m)})))}
+function switchModel(m){const b=bad().filter(x=>x!==m.n);SET('bad',JSON.stringify(b));SET('model',m.n);SET('forced',m.n);SET('crashes',0);SET('auto','1');pr('s','Seite lädt neu mit '+nice(m.n)+' ...');setTimeout(()=>location.reload(),300)}
+async function memoList(){const l=(await mall())||[];if(!l.length)return pr('s','Keine Memos gespeichert. Tippe das MIC unten links.');l.sort((x,y)=>x.t-y.t).forEach(card)}
+function moreSheet(){
+ sheet('MEHR',[
+  {t:'TON '+(S.tone?'AUS':'AN'),s:'Antworten vorlesen',fn:()=>{S.tone=!S.tone;SET('tone',S.tone?'1':'0');bar();pr('s','Ton '+(S.tone?'an':'aus'))}},
+  {t:'GPU '+(S.gpu?'AUS':'AN'),s:'WebGPU, gilt nach Neuladen. Bei Abstürzen aus lassen.',fn:()=>{S.gpu=!S.gpu;SET('gpu',S.gpu?'1':'0');bar();pr('s','GPU '+(S.gpu?'an':'aus')+'. Gilt nach Neuladen.')}},
+  {t:'DATEIEN',s:'HomeLab und lokale Kopie',fn:async()=>{const l=await fs.list();pr('s',l.length?l.map(x=>x.path+'  '+x.size+' B').join('\n'):'(leer)')}},
+  {t:'GEDÄCHTNIS',s:'Dauerhafte Notizen des Assistenten',fn:()=>pr('s',S.mem||'(leer)')},
+  {t:'EXPORT',s:'Zip für Hermes (braucht Server)',fn:async()=>{if(!S.api)return pr('e','Export braucht den Server.');const x=await P('/api/export',{});pr('o','Export: '+(x.path||x.error))}},
+  {t:'DIAGNOSE',s:'Technische Werte',fn:async()=>{const s={origin:location.origin,isolated:iso(),webgpu:!!navigator.gpu,gpu_genutzt:S.gpu,sprache:!!SR,mediarecorder:!!window.MediaRecorder,modell:S.model,bereit:S.ready,server:S.api,ctx:S.ctx,batch:S.batch,threads:S.thr,abgestuerzt:bad(),memos:((await mall())||[]).length,ram:window.BBMEM?window.BBMEM.estimate():null};if(S.api){try{s.server_info=await J('/api/diag')}catch(e){}}pr('s',JSON.stringify(s,null,1))}},
+  {t:'VERLAUF LEEREN',s:'Neues Gespräch beginnen',fn:()=>{hist=[];pr('s','Verlauf geleert.')}},
+  {t:'ABSTURZ-SPERRE LÖSCHEN',s:'Setzt Absturzzähler und RAM-Lernwerte zurück',fn:()=>{['bad','crashes','loading','forced'].forEach(k=>localStorage.removeItem('bl_'+k));['bbLimit','bbCrash','bbLoading','bbLastEst'].forEach(k=>localStorage.removeItem(k));SET('auto','1');pr('o','Zurückgesetzt. Tippe MODELL.')}},
+  {t:'CACHE ZURÜCKSETZEN',s:'Service Worker und Seitencache löschen, Seite neu laden',fn:async()=>{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k);pr('s','Cache gelöscht. Seite lädt neu ...');setTimeout(()=>location.reload(),500)}}])}
+function submit(t){t=t.trim();if(t)ask(t)}
 $('#f').onsubmit=e=>{e.preventDefault();if(S.busy){abort&&abort.abort();return}const t=$('#in').value;$('#in').value='';$('#in').style.height='auto';submit(t)};
 $('#mic').onclick=()=>{recordMemo(0)};
+$('#kdik').onclick=diktat;$('#kges').onclick=toggleTalk;$('#kmod').onclick=modelSheet;$('#kmem').onclick=memoList;$('#kmeh').onclick=moreSheet;
+$('#sheet').onclick=e=>{if(e.target===$('#sheet'))closeSheet()};
 $('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#f').requestSubmit()}});
 $('#in').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,150)+'px'});
-document.querySelectorAll('#keys button').forEach(b=>b.onclick=()=>submit(b.dataset.c));
 window.addEventListener('error',e=>LOG('JS-Fehler: '+e.message));
 window.addEventListener('unhandledrejection',e=>LOG('Promise-Fehler: '+(e.reason&&e.reason.message||e.reason)));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(()=>LOG('SW aktiv')).catch(e=>LOG('SW: '+e.message));
 (async()=>{bar();pr('a','BUMBLEBEE TERMINAL online. Programmieren und Deutsch, lokal auf dem iPhone.');LOG('Start | '+location.origin+' | iso='+iso()+' | gpu='+!!navigator.gpu+' | sprache='+!!SR);
  if(S.crash)pr('e',S.crash);await ping();const c=await fs.read('MEMORY.md');if(c!==null)S.mem=c;bar();
- pr('s','Server '+(S.api?'verbunden':'aus (Chat und Memos laufen trotzdem)')+' · Budget '+S.budget+' MB · /hilfe');
- const forced=LS('forced','');if(forced){localStorage.removeItem('bl_forced');S.budget=Math.max(S.budget,99999);loadModel(forced)}else if(S.auto)loadModel();else pr('s','Autoload aus. /laden zum Starten.');
+ pr('s','Server '+(S.api?'verbunden':'aus (Chat und Memos laufen trotzdem)'));
+ const forced=LS('forced','');if(forced){localStorage.removeItem('bl_forced');loadModel(forced)}else if(S.auto)loadModel();else pr('s','Autoload aus. Tippe MODELL.');
  setInterval(ping,6000)})();
 </script></body></html>

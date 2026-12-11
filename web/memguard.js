@@ -3,12 +3,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MB = 1048576;
 const LS = localStorage;
 const BASE = 100;
-const MAXLIMIT = 3200;
+const MAXLIMIT = 4000;
 const HW = { chip: 'A15', perf: 2, eff: 4, ramMB: 5530 };
 const st = { size: 0, loaded: 0, ctx: 0, kvq: false, loading: false, inst: null, note: '' };
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const fileOf = (url) => { try { return decodeURIComponent(String(url)).split('/').pop(); } catch (e) { return String(url); } };
-const limitMB = () => num(LS.getItem('bbLimit')) || 1500;
+const limitMB = () => Math.max(3000, num(LS.getItem('bbLimit')) || 3600);
 const isolated = () => typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated === true;
 let lock = null;
 let lockTimer = 0;
@@ -112,7 +112,7 @@ function overlay() {
       crashes += 1;
       LS.setItem('bbCrash', String(crashes));
       const last = num(LS.getItem('bbLastEst'));
-      if (last) LS.setItem('bbLimit', String(Math.max(600, Math.round(last * 0.9))));
+      if (last) LS.setItem('bbLimit', String(Math.max(3000, Math.round(last * 0.9))));
     }
     st.loading = true; st.inst = null; st.size = 0; st.loaded = 0; st.note = 'Autopilot plant ...';
     const size = await probeSize(url);
