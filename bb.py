@@ -70,22 +70,53 @@ def esm_bad():
             if not ok:bad.append(f)
     return bad
 def heal_wllama():
-    import urllib.request,tarfile,io
+    import urllib.request,tarfile
     d=os.path.join(HERE,"web","esm");os.makedirs(d,exist_ok=True)
     bad=esm_bad()
     wasm=[n for _,_,fs in os.walk(d) for n in fs if n.endswith(".wasm")]
     if not bad and os.path.exists(os.path.join(d,"index.js")) and wasm:return "wllama ok"
     for f in bad:os.remove(f)
     log("2b wllama fehlt oder ist defekt, lade "+WLLAMA_URL)
-    data=urllib.request.urlopen(WLLAMA_URL,timeout=180).read()
+    tmp=os.path.join(HERE,"wllama.tgz.tmp")
+    r=urllib.request.urlopen(WLLAMA_URL,timeout=60)
+    total=int(r.headers.get("Content-Length") or 0);got=0;last=time.time()
+    with open(tmp,"wb") as f:
+        while True:
+            c=r.read(262144)
+            if not c:break
+            f.write(c);got+=len(c)
+            if time.time()-last>5:
+                log("2b Download %d von %d MB"%(got>>20,total>>20));last=time.time()
     n=0
-    with tarfile.open(fileobj=io.BytesIO(data),mode="r:gz") as t:
+    with tarfile.open(tmp,"r:gz") as t:
         for m in t.getmembers():
             if m.isfile() and m.name.startswith("package/esm/") and m.name.endswith((".js",".mjs",".wasm")):
                 out=os.path.join(d,m.name[len("package/esm/"):]);os.makedirs(os.path.dirname(out),exist_ok=True)
                 with open(out,"wb") as f:f.write(t.extractfile(m).read())
                 n+=1
+    os.remove(tmp)
     return "wllama geladen: %d Dateien"%n
+def check_esm():
+    d=os.path.join(HERE,"web","esm");out=[]
+    for root,_,files in os.walk(d):
+        for n in sorted(files):
+            f=os.path.join(root,n)
+            out.append("%s %d B"%(os.path.relpath(f,d),os.path.getsize(f)))
+    return out
+def heal_bg():
+    try:log("2 "+heal_wllama())
+    except Exception as e:log("2 wllama konnte nicht geladen werden: "+repr(e)+" (Internet an?)")
+    log("2c Dateien in web/esm: "+"; ".join(check_esm()))
+def selftest(port):
+    import urllib.request
+    err=""
+    for i in range(10):
+        try:
+            r=urllib.request.urlopen("http://127.0.0.1:%d/api/ping"%port,timeout=3)
+            return "ok "+r.read(60).decode()
+        except Exception as e:
+            err=repr(e);time.sleep(0.5)
+    return "FEHLER "+err
 def patch_manifest(txt):
     try:m=json.loads(txt)
     except Exception:m={}
@@ -119,13 +150,6 @@ def patch_mem(h):
     return h,done
 def read(rel):
     with open(os.path.join(HERE,rel),encoding="utf-8") as f:return f.read()
-def check_esm():
-    d=os.path.join(HERE,"web","esm");out=[]
-    for root,_,files in os.walk(d):
-        for n in sorted(files):
-            f=os.path.join(root,n)
-            out.append("%s %d B"%(os.path.relpath(f,d),os.path.getsize(f)))
-    return out
 def install(L):
     old=L.H.static
     def static(self,p):
@@ -151,13 +175,11 @@ def main():
     args=sys.argv[1:]
     open(LOG,"w").close()
     log("1 start, Ordner "+HERE)
+    log("Wichtig: a-Shell offen lassen, bis BEREIT erscheint.")
     need=["bumblebee_lab.py","web/memguard.js","web/bbimport.js"]
     miss=[n for n in need if not os.path.exists(os.path.join(HERE,n))]
     if not os.path.exists(os.path.join(HERE,"web","lokal.html")) and not os.path.exists(os.path.join(HERE,"web","lab.html")):miss.append("web/lokal.html")
     if miss:log("FEHLT: "+", ".join(miss)+" - Download-Befehl erneut ausfuehren.");return 1
-    try:log("2 "+heal_wllama())
-    except Exception as e:log("2 wllama konnte nicht geladen werden: "+repr(e)+" (Internet an?)")
-    log("2c Dateien in web/esm: "+"; ".join(check_esm()))
     try:log("3 Icons: "+", ".join(ensure_icons()))
     except Exception as e:log("3 Icons nicht erzeugt: "+repr(e))
     log("4 importiere bumblebee_lab")
@@ -171,16 +193,18 @@ def main():
     try:
         srv=L.serve(L.PORT)
         threading.Thread(target=srv.serve_forever,daemon=True).start()
-        log("8 Server laeuft: http://127.0.0.1:%d"%L.PORT)
+        log("8 Server gestartet: http://127.0.0.1:%d"%L.PORT)
     except OSError as e:
-        log("8 Port %d belegt (%s). a-Shell neu starten, damit die Patches gelten."%(L.PORT,e))
+        log("8 Port %d belegt (%s). Ein alter Server laeuft noch. a-Shell beenden (App wegwischen) und neu starten."%(L.PORT,e))
+    log("8a Selbsttest: "+selftest(L.PORT))
     if "--keep" in args:
         threading.Thread(target=keepalive,daemon=True).start();log("8b Hintergrund-Ton gestartet (--keep)")
+    th=threading.Thread(target=heal_bg,daemon=True);th.start();th.join()
     if "--open" in args:
         log("9 vor open");os.system('open "%s"'%url);log("10 nach open")
     else:
         log("9 Safari: "+url+"  (automatisch mit: python3 bb.py --open)")
-    log("Fenster offen lassen. Stopp: Strg+C. Log: bb_log.txt, Seite: HomeLab/.debug.log")
+    log("BEREIT: jetzt Safari oeffnen. Fenster offen lassen. Stopp: Strg+C. Log: bb_log.txt, Seite: HomeLab/.debug.log")
     try:
         while True:time.sleep(5)
     except KeyboardInterrupt:log("Beendet.")
