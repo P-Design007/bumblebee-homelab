@@ -48,8 +48,10 @@
   }
   window.BBIMPORT = load;
   window.addEventListener('load', function () {
-    var s = document.createElement('script');
-    s.src = '/web/sprache.js';
-    document.body.appendChild(s);
+    ['/web/sprache.js', '/web/transform.js'].forEach(function (src) {
+      var s = document.createElement('script');
+      s.src = src;
+      document.body.appendChild(s);
+    });
   });
 })();
