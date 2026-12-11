@@ -33,6 +33,10 @@ button.danger{border-color:#6e2020;color:var(--r)}
 button.mini{padding:3px 6px;font-size:11px;margin:0 0 0 4px}
 #go.stop{background:var(--r);color:#000;border-color:var(--r)}
 #keys{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;border-top:1px solid var(--border);align-items:center}
+#pal{max-height:34vh;overflow:auto;border-top:1px solid var(--border);padding:2px 12px;background:#0a0a07}
+.cmd{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #1c1a12}
+.cmd b{color:var(--a);min-width:104px;font-size:13px}
+.cmd span{color:var(--d);font-size:12px;white-space:pre-wrap}
 #f{display:flex;align-items:flex-end;gap:8px;padding:6px 12px calc(env(safe-area-inset-bottom) + 8px);border-top:1px solid var(--border)}
 #pr{color:var(--a);padding-bottom:6px}
 #in{flex:1;background:transparent;border:0;outline:0;resize:none;color:#fff;font:inherit;font-size:16px;max-height:30vh;caret-color:var(--a)}
@@ -54,8 +58,9 @@ label{color:var(--d);font-size:12px;display:block;margin-top:6px}
 <div id='top'><span id='st'></span><span id='st2'></span></div><div id='bar'><i></i></div>
 <div id='toasts'></div>
 <div id='log'></div>
-<div id='keys'><button id='km' class='primary'>MODELLE</button><button id='kr' hidden>🧠 SCAN</button><button id='kd'>DATEIEN</button><button id='kmem'>GEDÄCHTNIS</button><button id='kc'>KOMPRIMIEREN</button><button id='kn'>NEU</button><button id='ke'>EINSTELLUNGEN</button></div>
-<form id='f'><span id='pr'>›</span><textarea id='in' rows='1' placeholder='Nachricht / Befehl an das Modell...' autocapitalize='off' spellcheck='false'></textarea><button id='go'>⏎</button></form>
+<div id='keys'><button id='km' class='primary'>MODELLE</button><button id='kslash'>/ BEFEHLE</button><button id='kr' hidden>🧠 SCAN</button><button id='kd'>DATEIEN</button><button id='kmem'>GEDÄCHTNIS</button><button id='kc'>KOMPRIMIEREN</button><button id='kn'>NEU</button><button id='ke'>EINSTELLUNGEN</button></div>
+<div id='pal' hidden></div>
+<form id='f'><span id='pr'>›</span><textarea id='in' rows='1' placeholder='Nachricht oder / für Befehle ...' autocapitalize='off' spellcheck='false'></textarea><button id='go'>⏎</button></form>
 <div id='pn' hidden><div id='ph'><b id='pt'></b><button id='px'>SCHLIESSEN</button></div><div id='pb'></div></div>
 <script type='module'>
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/';
@@ -72,26 +77,42 @@ const PRESET_MODELS=[
  {id:'smollm2-1.7b',n:'SmolLM2 1.7B Instruct',desc:'Allrounder mit solider Logik',mb:1060,u:'https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Q4_K_M.gguf',tpl:'chatml'},
  {id:'llama32-1b',n:'Llama 3.2 1B Instruct',desc:'Kompaktes Meta-Modell',mb:808,u:'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf',tpl:'llama3'}
 ];
-const S=Object.assign({curUrl:PRESET_MODELS[0].u,curName:PRESET_MODELS[0].n,curTpl:'chatml',ctx:2048,maxTok:450,temp:0.2,effort:'default',sys:'Du bist Bumblebee, ein autonomer lokaler KI-Entwickler auf einem iPhone. Antworte auf Deutsch.'},LS('bb_v3',{}));
+const PERSONAS={standard:'',entwickler:'Antworte wie ein erfahrener Senior-Entwickler: knapp, mit lauffaehigem Code.',lehrer:'Erklaere Schritt fuer Schritt, einfach und mit kleinen Beispielen.',kurz:'Antworte in hoechstens drei Saetzen.',pirat:'Antworte im Stil eines Piraten.'};
+const S=Object.assign({curUrl:PRESET_MODELS[0].u,curName:PRESET_MODELS[0].n,curTpl:'chatml',ctx:2048,maxTok:450,temp:0.2,effort:'default',persona:'standard',sys:'Du bist Bumblebee, ein autonomer lokaler KI-Entwickler auf einem iPhone. Antworte auf Deutsch.'},LS('bb_v3',{}));
+S.tools=Object.assign({datei:true,merken:true,loeschen:true},S.tools||{});
 const save=()=>localStorage.setItem('bb_v3',JSON.stringify(S));
-const SYS_PROMPT_TOOLS=`
-Du kannst Dateien im Arbeitsbereich anlegen (.py, .js, .ts, .swift, .html, .json, .sh, usw.).
-Verwende dafuer diesen Block:
-@@datei DATEI.ENDUNG
-... vollstaendiger Code ...
-@@ende
-Fuer dauerhafte Notizen:
-@@merken FAKT
-Zum Loeschen von Dateien:
-@@loeschen DATEI.ENDUNG`;
+function sysTools(){
+ let s=NL+NL+'Werkzeuge (nur diese Bloecke, jeweils am Zeilenanfang):'+NL;
+ let any=false;
+ if(S.tools.datei){any=true;s+='@@datei PFAD.ENDUNG'+NL+'...vollstaendiger Inhalt...'+NL+'@@ende'+NL+'(legt eine Datei an oder ueberschreibt sie)'+NL}
+ if(S.tools.merken){any=true;s+='@@merken FAKT (dauerhaft merken)'+NL}
+ if(S.tools.loeschen){any=true;s+='@@loeschen PFAD (Datei loeschen)'+NL}
+ if(!any)s+='Keine Werkzeuge aktiv.'+NL;
+ return s;
+}
 
 const db=new Promise((ok,no)=>{const r=indexedDB.open('bb_lab_v3',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files',{keyPath:'path'});r.result.createObjectStore('kv');r.result.createObjectStore('custom_models',{keyPath:'u'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(st,mode,fn)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction(st,mode),r=fn(t.objectStore(st));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
-const F={list:()=>tx('files','readonly',s=>s.getAll()),get:p=>tx('files','readonly',s=>s.get(p)),put:(p,c)=>tx('files','readwrite',s=>s.put({path:p,content:c,t:Date.now()})),del:p=>tx('files','readwrite',s=>s.delete(p))};
-const K={get:k=>tx('kv','readonly',s=>s.get(k)),set:(k,v)=>tx('kv','readwrite',s=>s.put(v,k))};
+const K={get:k=>tx('kv','readonly',s=>s.get(k)),set:(k,v)=>tx('kv','readwrite',s=>s.put(v,k)),keys:()=>tx('kv','readonly',s=>s.getAllKeys())};
+async function pushVersion(p){
+ try{
+  const old=await tx('files','readonly',s=>s.get(p));
+  if(old){const v=(await K.get('ver:'+p))||[];v.push({t:old.t,content:old.content});await K.set('ver:'+p,v.slice(-5))}
+ }catch(e){}
+}
+const F={
+ list:()=>tx('files','readonly',s=>s.getAll()),
+ get:p=>tx('files','readonly',s=>s.get(p)),
+ put:async(p,c)=>{
+  const old=await tx('files','readonly',s=>s.get(p));
+  if(old&&old.content!==c)await pushVersion(p);
+  return tx('files','readwrite',s=>s.put({path:p,content:c,t:Date.now()}));
+ },
+ del:async p=>{await pushVersion(p);return tx('files','readwrite',s=>s.delete(p))}
+};
 const MStore={list:()=>tx('custom_models','readonly',s=>s.getAll()),put:m=>tx('custom_models','readwrite',s=>s.put(m)),del:u=>tx('custom_models','readwrite',s=>s.delete(u))};
 
-let W=null,MM=null,ready=false,busy=false,abort=null,hist=[],used=0,loadPct=0,cap=null;const TC=new Map();
+let W=null,MM=null,ready=false,busy=false,abort=null,hist=[],used=0,loadPct=0,cap=null,lastStats=null,skillCache=[];const TC=new Map();
 
 function toast(msg,type){
  const t=document.createElement('div');t.className='toast '+(type||'ok');t.textContent=msg;$('#toasts').appendChild(t);
@@ -115,10 +136,11 @@ function effortOptions(){
 
 async function status(){
  let q='';try{const e=await navigator.storage.estimate();q=' · '+Math.round(e.usage/1048576)+' MB'}catch(x){}
- const n=((await F.list())||[]).length;
+ const files=(await F.list())||[];
+ skillCache=files.filter(f=>f.path.startsWith('skills/')&&f.path.endsWith('.md')).map(f=>f.path.slice(7,-3));
  const tag=ready&&cap&&cap.think?' 🧠'+(S.effort==='default'?'':' '+S.effort):'';
  $('#st').textContent='⬢ '+S.curName.split(' ')[0]+tag+(ready?' ●':loadPct?' lädt '+loadPct+'%':' ○');
- $('#st2').textContent='ctx '+used+'/'+S.ctx+' · '+n+' Dateien'+q;
+ $('#st2').textContent='ctx '+used+'/'+S.ctx+' · '+files.length+' Dateien'+q;
  $('#bar').className=loadPct?'loading':'';
  $('#bar i').style.width=(loadPct?loadPct:Math.min(100,used/S.ctx*100))+'%';
  $('#kr').hidden=!ready;
@@ -226,7 +248,8 @@ async function buildWorkspaceContext(){
 async function build(){
  const mem=(await K.get('memory'))||'';
  const ws=await buildWorkspaceContext();
- const sys=S.sys+SYS_PROMPT_TOOLS+(mem?NL+NL+'Gedaechtnis:'+NL+mem:'')+ws;
+ const persona=PERSONAS[S.persona]||'';
+ const sys=S.sys+(persona?' '+persona:'')+sysTools()+(mem?NL+NL+'Gedaechtnis:'+NL+mem:'')+ws;
  const budget=S.ctx-S.maxTok-32;
  const keep=[];
  for(let i=hist.length-1;i>=0;i--){
@@ -258,14 +281,18 @@ async function parseAndExecuteActions(box,text){
     box.appendChild(ab);toast('Datei erzeugt: '+p,'ok');
     curFile=null;
    }else curFile.body.push(l);
-  }else if(l.startsWith('@@datei ')){curFile={name:l.slice(8).trim(),body:[]}}
-  else if(l.startsWith('@@merken ')){
+  }else if(l.startsWith('@@datei ')){
+   if(!S.tools.datei){toast('Werkzeug datei ist ausgeschaltet','warn');continue}
+   curFile={name:l.slice(8).trim(),body:[]};
+  }else if(l.startsWith('@@merken ')){
+   if(!S.tools.merken){toast('Werkzeug merken ist ausgeschaltet','warn');continue}
    const fact=l.slice(9).trim(),m=(await K.get('memory'))||'';
    await K.set('memory',m+'- '+new Date().toISOString().slice(0,10)+': '+fact+NL);
    box.appendChild(el('div','⚡ Gemerkt: '+fact,'action-box o'));toast('Gemerkt','ok');
   }else if(l.startsWith('@@loeschen ')){
+   if(!S.tools.loeschen){toast('Werkzeug loeschen ist ausgeschaltet','warn');continue}
    const p=l.slice(11).trim();await F.del(p);
-   box.appendChild(el('div','🗑 Datei entfernt: '+p,'action-box e'));toast('Gelöscht: '+p,'warn');
+   box.appendChild(el('div','🗑 Datei entfernt: '+p+' (zurück mit /rollback)','action-box e'));toast('Gelöscht: '+p,'warn');
   }
  }
  status();
@@ -301,6 +328,12 @@ function render(box,text){
   },'mini'));
   ch.appendChild(acts);box.appendChild(ch);box.appendChild(el('pre',code));
  });
+}
+
+function drawHist(){
+ $('#log').textContent='';
+ add('a','BUMBLEBEE LAB · lokaler Coding-Chat. Tippe / für Befehle.');
+ hist.forEach(m=>{if(m.role==='user')add('u',m.content);else{const b=add('a','');render(b,m.content)}});
 }
 
 async function ask(text){
@@ -342,7 +375,8 @@ async function ask(text){
   hist.push({role:'assistant',content:full});await K.set('chat',hist);
   const sec=(performance.now()-t0)/1000,ntok=await tk(full||' ');
   used=b.used+ntok;status();
-  add('s',(abort.signal.aborted?'■ gestoppt · ':'')+ntok+' Tokens · '+sec.toFixed(1)+' s · '+(ntok/Math.max(sec,0.1)).toFixed(1)+' Tok/s · '+(mode==='chat'?'Template-Modus':'Fallback-Prompt'));
+  lastStats={ntok,sec,tps:ntok/Math.max(sec,0.1),mode};
+  add('s',(abort.signal.aborted?'■ gestoppt · ':'')+ntok+' Tokens · '+sec.toFixed(1)+' s · '+lastStats.tps.toFixed(1)+' Tok/s · '+(mode==='chat'?'Template-Modus':'Fallback-Prompt'));
   if(abort.signal.aborted)toast('Antwort gestoppt','warn');
  }catch(e){add('e','Fehler: '+(e&&e.message||e));toast('Fehler bei der Antwort','err')}
  busy=false;$('#go').textContent='⏎';$('#go').className='';
@@ -406,9 +440,11 @@ function renderReasoningPanel(){
  panel('🧠 Modell-Scan',[w]);
 }
 
+async function allModels(){return[...PRESET_MODELS,...(await MStore.list())]}
+
 async function renderModelsHub(){
  const cachedMap=await getCachedUrls();
- const all=[...PRESET_MODELS,...(await MStore.list())];
+ const all=await allModels();
  const w=el('div'),addBox=el('div',null,'card');
  addBox.appendChild(el('h4','Neues GGUF-Modell per Link'));
  const inName=el('input');inName.placeholder='Modell-Name (optional)';
@@ -459,7 +495,7 @@ async function renderFiles(){
   acts.appendChild(btn('DOWNLOAD',()=>downloadFile(f.path,f.content),'primary'));
   acts.appendChild(btn('BEARBEITEN',()=>editFile(f.path)));
   acts.appendChild(btn('IN DEN CHAT',()=>{$('#in').value+='Datei '+f.path+':'+NL+FENCE+NL+f.content+NL+FENCE+NL;$('#pn').hidden=true;toast('In Eingabe eingefügt','ok')}));
-  acts.appendChild(btn('LÖSCHEN',async()=>{if(confirm('Wirklich löschen?')){await F.del(f.path);toast('Gelöscht','warn');renderFiles()}},'danger'));
+  acts.appendChild(btn('LÖSCHEN',async()=>{if(confirm('Wirklich löschen?')){await F.del(f.path);toast('Gelöscht (zurück mit /rollback)','warn');renderFiles()}},'danger'));
   r.appendChild(acts);w.appendChild(r);
  });
  const up=el('input');up.type='file';up.multiple=true;
@@ -498,13 +534,11 @@ function renderSettings(){
  panel('Einstellungen',[w]);
 }
 
-$('#km').onclick=renderModelsHub;
-$('#kr').onclick=renderReasoningPanel;
-$('#kd').onclick=renderFiles;
-$('#kmem').onclick=renderMemory;
-$('#ke').onclick=renderSettings;
-$('#kn').onclick=async()=>{if(busy)return;hist=[];await K.set('chat',[]);$('#log').textContent='';used=0;status();toast('Neuer Chat','ok')};
-$('#kc').onclick=async()=>{
+async function newChat(){
+ if(busy){toast('Erst die Antwort stoppen','warn');return}
+ hist=[];await K.set('chat',[]);drawHist();used=0;status();toast('Neuer Chat','ok');
+}
+async function compress(){
  if(!ready||busy){toast('Erst ein Modell laden','warn');return}
  let cut=Math.floor(hist.length/2);cut-=cut%2;
  if(cut<2){toast('Zu wenig Verlauf zum Komprimieren','warn');return}
@@ -515,19 +549,170 @@ $('#kc').onclick=async()=>{
   const r=await W.createCompletion(prompt,{nPredict:180,sampling:{temp:0.1},stopTokens:stopTokens(S.curTpl),stream:false});
   const sum=cutStops((r.text||r.currentText||'').trim(),stopTokens(S.curTpl));
   hist=[{role:'user',content:'Bisheriger Kontext: '+sum},{role:'assistant',content:'Verstanden.'},...hist.slice(cut)];
-  await K.set('chat',hist);toast('Verlauf komprimiert','ok');const b=await build();used=b.used;status();
+  await K.set('chat',hist);drawHist();toast('Verlauf komprimiert','ok');const b=await build();used=b.used;status();
  }catch(e){toast('Komprimierung fehlgeschlagen','err');add('e','Komprimierungsfehler: '+e.message)}
  busy=false;
-};
+}
 
-$('#f').onsubmit=e=>{e.preventDefault();if(busy){abort&&abort.abort();return}const t=$('#in').value.trim();if(!t)return;$('#in').value='';$('#in').style.height='auto';ask(t)};
-$('#in').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,160)+'px'});
+async function restoreVersion(p){
+ const v=(await K.get('ver:'+p))||[];
+ if(!v.length){toast('Keine frühere Version von '+p,'warn');return}
+ const last=v[v.length-1];
+ await K.set('ver:'+p,v.slice(0,-1));
+ await F.put(p,last.content);
+ toast('Zurückgesetzt: '+p+' (Stand von '+new Date(last.t).toLocaleTimeString()+')','ok');status();
+}
+
+const COMMANDS=[
+ {n:'help',arg:'[Stichwort]',d:'Zeigt alle Befehle mit Erklärung',ex:'/help datei',run:async a=>renderHelp(a)},
+ {n:'new',d:'Neuer Chat, der Verlauf wird geleert',ex:'/new',run:async()=>newChat()},
+ {n:'compress',d:'Alten Verlauf zusammenfassen und Kontext freigeben',ex:'/compress',run:async()=>compress()},
+ {n:'usage',d:'Kontext, Tokens, Geschwindigkeit und Speicher',ex:'/usage',run:async()=>{
+  let q='';try{const e=await navigator.storage.estimate();q=Math.round(e.usage/1048576)+' MB von '+Math.round(e.quota/1048576)+' MB'}catch(x){q='nicht verfügbar'}
+  add('s','Modell: '+S.curName+(ready?'':' (nicht geladen)')+NL+'Kontext: '+used+' / '+S.ctx+' Tokens ('+Math.round(used/S.ctx*100)+'%)'+NL+'Nachrichten im Verlauf: '+hist.length+NL+'Letzte Antwort: '+(lastStats?lastStats.ntok+' Tokens, '+lastStats.tps.toFixed(1)+' Tok/s':'noch keine')+NL+'Denk-Stufe: '+(cap&&cap.think?S.effort:'nicht verfügbar')+NL+'Browser-Speicher: '+q);
+ }},
+ {n:'model',arg:'[name]',d:'Modell wechseln oder Modell-Zentrale öffnen',ex:'/model qwen 1.5',run:async a=>{
+  if(!a){renderModelsHub();return}
+  const q=a.toLowerCase(),m=(await allModels()).find(x=>x.n.toLowerCase().indexOf(q)>=0||x.id.indexOf(q)>=0);
+  if(!m){toast('Kein Modell passt zu: '+a,'err');return}
+  loadModel(m);
+ }},
+ {n:'tools',arg:'[list|enable|disable name]',d:'Datei-Werkzeuge anzeigen, ein- oder ausschalten',ex:'/tools disable loeschen',run:async a=>{
+  const p=a.split(' ').filter(Boolean),act=(p[0]||'list').toLowerCase(),nm=(p[1]||'').toLowerCase();
+  if(act==='enable'||act==='disable'){
+   if(!(nm in S.tools)){toast('Unbekanntes Werkzeug. Verfügbar: '+Object.keys(S.tools).join(', '),'err');return}
+   S.tools[nm]=act==='enable';save();toast('Werkzeug '+nm+': '+(S.tools[nm]?'an':'aus'),'ok');return;
+  }
+  add('s','Werkzeuge:'+NL+Object.keys(S.tools).map(k=>'- '+k+': '+(S.tools[k]?'an':'aus')).join(NL));
+ }},
+ {n:'retry',d:'Letzte Frage noch einmal stellen',ex:'/retry',run:async()=>{
+  if(busy){toast('Erst die Antwort stoppen','warn');return}
+  let idx=-1;for(let i=hist.length-1;i>=0;i--){if(hist[i].role==='user'){idx=i;break}}
+  if(idx<0){toast('Keine Frage zum Wiederholen','warn');return}
+  const text=hist[idx].content;hist=hist.slice(0,idx);await K.set('chat',hist);drawHist();ask(text);
+ }},
+ {n:'undo',d:'Letzten Austausch (Frage und Antwort) entfernen',ex:'/undo',run:async()=>{
+  if(busy){toast('Erst die Antwort stoppen','warn');return}
+  if(!hist.length){toast('Nichts zu entfernen','warn');return}
+  if(hist[hist.length-1].role==='assistant')hist.pop();
+  if(hist.length&&hist[hist.length-1].role==='user')hist.pop();
+  await K.set('chat',hist);drawHist();toast('Letzten Austausch entfernt','ok');
+ }},
+ {n:'stop',d:'Laufende Antwort abbrechen',ex:'/stop',run:async()=>{if(busy&&abort)abort.abort();else toast('Nichts zu stoppen','warn')}},
+ {n:'save',d:'Unterhaltung als Markdown-Datei herunterladen',ex:'/save',run:async()=>{
+  if(!hist.length){toast('Der Verlauf ist leer','warn');return}
+  const md=hist.map(m=>(m.role==='user'?'## Du':'## Bumblebee')+NL+NL+stripThoughts(m.content)).join(NL+NL);
+  downloadFile('chat-'+new Date().toISOString().slice(0,10)+'.md',md);
+ }},
+ {n:'personality',arg:'[name]',d:'Antwortstil wählen',ex:'/personality kurz',run:async a=>{
+  const nm=a.trim().toLowerCase();
+  if(!nm){add('s','Persönlichkeiten: '+Object.keys(PERSONAS).join(', ')+NL+'Aktiv: '+S.persona);return}
+  if(!(nm in PERSONAS)){toast('Unbekannt. Möglich: '+Object.keys(PERSONAS).join(', '),'err');return}
+  S.persona=nm;save();toast('Persönlichkeit: '+nm,'ok');
+ }},
+ {n:'rollback',arg:'[pfad]',d:'Datei auf die vorherige Version zurücksetzen',ex:'/rollback app.py',run:async a=>{
+  if(a){await restoreVersion(a.trim());return}
+  const keys=((await K.keys())||[]).filter(k=>typeof k==='string'&&k.startsWith('ver:'));
+  const w=el('div');
+  if(!keys.length)w.appendChild(el('p','Noch keine älteren Versionen vorhanden. Sie entstehen beim Überschreiben oder Löschen von Dateien.','s'));
+  for(const k of keys){
+   const p=k.slice(4),v=(await K.get(k))||[];
+   if(!v.length)continue;
+   const card=el('div',null,'card');card.appendChild(el('h4',p));card.appendChild(el('p',v.length+' frühere Version(en), letzte von '+new Date(v[v.length-1].t).toLocaleTimeString()));
+   card.appendChild(btn('ZURÜCKSETZEN',async()=>{await restoreVersion(p);$('#pn').hidden=true},'primary'));
+   w.appendChild(card);
+  }
+  panel('Dateiversionen',[w]);
+ }},
+ {n:'learn',arg:'name [pfad|thema]',d:'Aus Datei oder Thema einen Skill (skills/NAME.md) erzeugen',ex:'/learn flask-api app.py',run:async a=>{
+  const p=a.split(' ').filter(Boolean);
+  if(!p.length){toast('Bitte einen Skill-Namen angeben','warn');return}
+  const name=p[0].toLowerCase().replace(/[^a-z0-9_-]/g,'-'),src=p.slice(1).join(' ');
+  const f=src?await F.get(src):null;
+  const material=f?'Quelle (Datei '+src+'):'+NL+FENCE+NL+f.content.slice(0,1500)+NL+FENCE:'Thema/Quelle: '+(src||'der bisherige Chatverlauf');
+  ask('Schreibe aus der folgenden Quelle einen kurzen, wiederverwendbaren Skill und speichere ihn mit @@datei skills/'+name+'.md ... @@ende. Gliederung: Zweck, Schritte, Hinweise (höchstens 15 Zeilen).'+NL+material);
+ }},
+ {n:'skills',d:'Gespeicherte Skills auflisten. Aufruf mit /name Aufgabe',ex:'/skills',run:async()=>{
+  await status();
+  add('s',skillCache.length?'Skills:'+NL+skillCache.map(s=>'- /'+s).join(NL):'Noch keine Skills. Erzeuge einen mit /learn name thema.');
+ }}
+];
+
+function renderHelp(filter){
+ const q=(filter||'').toLowerCase().trim(),w=el('div');
+ const list=COMMANDS.filter(c=>!q||c.n.indexOf(q)>=0||c.d.toLowerCase().indexOf(q)>=0);
+ if(!list.length)w.appendChild(el('p','Kein Befehl passt zu: '+filter,'s'));
+ list.forEach(c=>{
+  const card=el('div',null,'card');
+  card.appendChild(el('h4','/'+c.n+(c.arg?' '+c.arg:'')));
+  card.appendChild(el('p',c.d+NL+'Beispiel: '+c.ex));
+  card.appendChild(btn(c.arg?'EINFÜGEN':'AUSFÜHREN',()=>{
+   $('#pn').hidden=true;
+   if(c.arg){$('#in').value='/'+c.n+' ';$('#in').focus();updatePal()}else runCommand('/'+c.n);
+  },'primary'));
+  w.appendChild(card);
+ });
+ if(skillCache.length){const sc=el('div',null,'card');sc.appendChild(el('h4','Deine Skills'));sc.appendChild(el('p',skillCache.map(s=>'/'+s).join('  ')));w.appendChild(sc)}
+ panel('Befehle',[w]);
+}
+
+async function runCommand(raw){
+ const parts=raw.trim().slice(1).split(' ').filter(Boolean),name=(parts.shift()||'').toLowerCase(),args=parts.join(' ');
+ add('u',raw.trim());
+ const c=COMMANDS.find(x=>x.n===name);
+ if(c){try{await c.run(args)}catch(e){toast('Befehl fehlgeschlagen: '+(e&&e.message||e),'err')}return}
+ const sk=((await F.list())||[]).find(f=>f.path==='skills/'+name+'.md');
+ if(sk){ask('[Skill: '+name+']'+NL+sk.content+NL+NL+'Aufgabe: '+(args||'Wende den Skill auf die aktuelle Situation an.'));return}
+ toast('Unbekannter Befehl: /'+name+'. Siehe /help','err');
+}
+
+function updatePal(){
+ const pal=$('#pal'),v=$('#in').value;
+ if(!v.startsWith('/')||v.indexOf(NL)>=0){pal.hidden=true;return}
+ const sp=v.indexOf(' '),q=(sp<0?v.slice(1):v.slice(1,sp)).toLowerCase();
+ const list=sp<0?COMMANDS.filter(c=>c.n.indexOf(q)===0):COMMANDS.filter(c=>c.n===q);
+ pal.textContent='';
+ list.forEach(c=>{
+  const r=el('div',null,'cmd');
+  r.appendChild(el('b','/'+c.n));
+  r.appendChild(el('span',c.d+(c.arg?NL+'Argument: '+c.arg:'')+(sp>=0?NL+'Beispiel: '+c.ex:'')));
+  r.onclick=()=>{
+   if(c.arg){$('#in').value='/'+c.n+' ';$('#in').focus();updatePal()}
+   else{$('#in').value='';pal.hidden=true;runCommand('/'+c.n)}
+  };
+  pal.appendChild(r);
+ });
+ if(sp<0)skillCache.filter(s=>s.indexOf(q)===0).forEach(s=>{
+  const r=el('div',null,'cmd');r.appendChild(el('b','/'+s));r.appendChild(el('span','Skill laden und auf eine Aufgabe anwenden'));
+  r.onclick=()=>{$('#in').value='/'+s+' ';$('#in').focus();updatePal()};pal.appendChild(r);
+ });
+ pal.hidden=!pal.children.length;
+}
+
+$('#km').onclick=renderModelsHub;
+$('#kslash').onclick=()=>{$('#in').value='/';$('#in').focus();updatePal()};
+$('#kr').onclick=renderReasoningPanel;
+$('#kd').onclick=renderFiles;
+$('#kmem').onclick=renderMemory;
+$('#ke').onclick=renderSettings;
+$('#kn').onclick=newChat;
+$('#kc').onclick=compress;
+
+$('#f').onsubmit=e=>{
+ e.preventDefault();
+ const t=$('#in').value.trim();
+ if(busy&&!t.startsWith('/')){abort&&abort.abort();return}
+ if(!t)return;
+ $('#in').value='';$('#in').style.height='auto';$('#pal').hidden=true;
+ if(t.startsWith('/')){runCommand(t);return}
+ ask(t);
+};
+$('#in').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,160)+'px';updatePal()});
 
 (async()=>{
- add('a','BUMBLEBEE LAB · lokaler Coding-Chat im Browser.');
  hist=(await K.get('chat'))||[];
- hist.forEach(m=>{if(m.role==='user')add('u',m.content);else{const b=add('a','');render(b,m.content)}});
- status();
+ drawHist();
+ await status();
  add('s','Aktuelles Modell: '+S.curName+'. Tippe auf MODELLE zum Laden oder Wechseln.');
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
