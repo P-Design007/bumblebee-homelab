@@ -1,6 +1,19 @@
 (function () {
   var CDN = 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.js';
   var cache = new Map();
+  var rawFetch = window.fetch.bind(window);
+  window.fetch = function (u, o) {
+    try {
+      var s = typeof u === 'string' ? u : (u && u.url) || '';
+      if (s.indexOf('/api/') === 0 && !(o && o.signal)) {
+        var long = s.indexOf('/api/run') === 0 || s.indexOf('/api/export') === 0;
+        var c = new AbortController();
+        var t = setTimeout(function () { c.abort(); }, long ? 70000 : 8000);
+        return rawFetch(u, Object.assign({}, o, { signal: c.signal })).finally(function () { clearTimeout(t); });
+      }
+    } catch (e) {}
+    return rawFetch(u, o);
+  };
   function log(m) {
     try { fetch('/api/log', { method: 'POST', body: JSON.stringify({ msg: '[import] ' + m }) }).catch(function () {}); } catch (e) {}
   }

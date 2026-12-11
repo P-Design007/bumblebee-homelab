@@ -42,6 +42,24 @@ def ensure_icons():
             out.append(n+" neu")
         else:out.append(n+" da")
     return out
+def make_silence(path,seconds=600,rate=8000):
+    import wave
+    w=wave.open(path,"wb");w.setnchannels(1);w.setsampwidth(1);w.setframerate(rate)
+    chunk=bytes([128])*rate
+    for _ in range(seconds):w.writeframes(chunk)
+    w.close()
+def keepalive():
+    p=os.path.join(HERE,"silence.wav");fails=0
+    try:
+        if not os.path.exists(p):make_silence(p)
+    except Exception as e:
+        log("keep: silence.wav nicht erzeugt: "+repr(e));return
+    while fails<3:
+        t=time.time();log("keep: play silence.wav startet");rc=os.system('play "%s"'%p);dt=time.time()-t
+        log("keep: play beendet nach %d s, Code %s"%(dt,rc))
+        fails=fails+1 if dt<5 else 0
+        time.sleep(1)
+    log("keep: aufgegeben (play nicht verfuegbar?)")
 def patch_manifest(txt):
     try:m=json.loads(txt)
     except Exception:m={}
@@ -131,6 +149,8 @@ def main():
         log("8 Server laeuft: http://127.0.0.1:%d"%L.PORT)
     except OSError as e:
         log("8 Port %d belegt (%s). a-Shell neu starten, damit die Patches gelten."%(L.PORT,e))
+    if "--keep" in args:
+        threading.Thread(target=keepalive,daemon=True).start();log("8b Hintergrund-Ton gestartet (--keep)")
     if "--open" in args:
         log("9 vor open");os.system('open "%s"'%url);log("10 nach open")
     else:
