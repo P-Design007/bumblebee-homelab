@@ -11,7 +11,7 @@ def log(m):
 os.chdir(HERE);sys.path.insert(0,HERE)
 WLLAMA_URL=os.environ.get("BB_WLLAMA_URL","https://registry.npmjs.org/@wllama/wllama/-/wllama-4.0.0.tgz")
 COMPAT_URL=os.environ.get("BB_COMPAT_URL","https://registry.npmjs.org/@wllama/wllama-compat/-/wllama-compat-4.0.0.tgz")
-RAW=os.environ.get("BB_RAW","https://raw.githubusercontent.com/P-Design007/bumblebee-homelab/clean-chat/")
+RAW=os.environ.get("BB_RAW","https://raw.githubusercontent.com/P-Design007/bumblebee-homelab/ui-3d/")
 FILES=["bumblebee_lab.py","web/lokal.html","web/theme.js","web/transform.js","web/bbimport.js","web/memguard.js","web/sw.js","README.md","bb.py"]
 BUILD_FILES=["web/lokal.html","web/theme.js","web/transform.js","web/bbimport.js","web/memguard.js","web/sw.js"]
 BUILD_JS='<script>(function(){fetch("/api/build",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){var k="bl_build",o=localStorage.getItem(k);localStorage.setItem(k,j.build);if(o&&o!==j.build){var p=[];if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));Promise.all(p).then(function(){location.reload()})}}).catch(function(){})})()</script>'
@@ -223,7 +223,7 @@ def main():
     log("1 start, Ordner "+HERE)
     log("Wichtig: a-Shell offen lassen, bis BEREIT erscheint.")
     if "--update" in args:
-        log("0 Update von GitHub (clean-chat) ...")
+        log("0 Update von "+RAW)
         for line in update_files():log("0   "+line)
         log("0 Update fertig. Falls bb.py selbst NEU war: python3 bb.py neu starten.")
     need=["bumblebee_lab.py","web/memguard.js","web/bbimport.js"]
@@ -247,14 +247,14 @@ def main():
     except OSError as e:
         log("8 Port %d belegt (%s). Ein alter Server laeuft noch. a-Shell beenden (App wegwischen) und neu starten."%(L.PORT,e))
     log("8a Selbsttest: "+selftest(L.PORT))
-    if "--keep" in args:
-        threading.Thread(target=keepalive,daemon=True).start();log("8b Hintergrund-Ton gestartet (--keep)")
+    if "--nokeep" not in args:
+        threading.Thread(target=keepalive,daemon=True).start();log("8b Hintergrund-Ton gestartet (aus mit --nokeep)");time.sleep(2)
     th=threading.Thread(target=heal_bg,daemon=True);th.start();th.join()
-    if "--open" in args:
-        log("9 vor open");os.system('open "%s"'%url);log("10 nach open")
+    if "--noopen" not in args:
+        log("9 vor open: "+url);os.system('open "%s"'%url);log("10 nach open")
     else:
         log("9 Safari: "+url+("  (loescht einmal den alten Cache)" if "--update" in args else ""))
-    log("BEREIT: jetzt Safari oeffnen. Fenster offen lassen. Stopp: Strg+C. Log: bb_log.txt, Seite: HomeLab/.debug.log")
+    log("BEREIT: Server laeuft auf Port %d. Fenster offen lassen. Stopp: Strg+C. Log: bb_log.txt, Seite: HomeLab/.debug.log"%L.PORT)
     try:
         while True:time.sleep(5)
     except KeyboardInterrupt:log("Beendet.")
