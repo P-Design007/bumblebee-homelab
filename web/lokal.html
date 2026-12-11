@@ -14,16 +14,17 @@ body{display:flex;flex-direction:column;height:100dvh}
 .u::before{content:"› ";color:var(--a)}.a::before{content:"⬢ ";color:var(--a)}
 pre{background:#0c0c08;border:1px solid #2a2a22;border-radius:6px;padding:8px;overflow-x:auto;margin:4px 0;white-space:pre}
 pre button{float:right;margin:-2px -2px 4px 8px}
+audio{width:100%;height:34px;margin:4px 0}
 #keys{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;border-top:1px solid #1d1d18}
 button{font:600 12px var(--m);color:var(--a);background:#0c0c08;border:1px solid #4a3c10;border-radius:6px;padding:7px 10px;white-space:nowrap;touch-action:manipulation}
-button:active{background:var(--a);color:#000}
+button:active,button.on{background:var(--a);color:#000}
 #f{display:flex;align-items:flex-end;gap:8px;padding:6px 12px calc(env(safe-area-inset-bottom) + 8px);border-top:1px solid #2a2a22}
 #pr{color:var(--a);padding-bottom:6px}
 #in{flex:1;background:transparent;border:0;outline:0;resize:none;color:#fff;font:inherit;max-height:26vh;caret-color:var(--a)}
 #in::placeholder{color:#55554c}
 </style></head><body>
 <div id="top"></div><div id="out"></div>
-<div id="keys"><button data-c="/hilfe">HILFE</button><button data-c="/modelle">MODELLE</button><button data-c="/dateien">DATEIEN</button><button data-c="/mem">GEDÄCHTNIS</button><button data-c="/diag">DIAGNOSE</button><button data-c="/neu">NEU</button></div>
+<div id="keys"><button data-c="/diktat" id="kdik">DIKTAT</button><button data-c="/gespraech" id="kges">GESPRÄCH</button><button data-c="/memo" id="kmemo">MEMO</button><button data-c="/modelle">MODELLE</button><button data-c="/dateien">DATEIEN</button><button data-c="/mem">GEDÄCHTNIS</button><button data-c="/diag">DIAGNOSE</button><button data-c="/hilfe">HILFE</button><button data-c="/neu">NEU</button></div>
 <form id="f"><span id="pr">›</span><textarea id="in" rows="1" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Nachricht oder /hilfe"></textarea><button id="go">⏎</button></form>
 <script src="/web/bbimport.js"></script>
 <script>
@@ -35,8 +36,9 @@ const P=(u,d)=>J(u,{method:'POST',headers:{'Content-Type':'application/json'},bo
 const LOG=m=>{try{fetch('/api/log',{method:'POST',body:JSON.stringify({msg:'[lokal] '+m})}).catch(()=>{})}catch(e){}};
 const BBI=u=>window.BBIMPORT?window.BBIMPORT(u):import(u);
 const iso=()=>typeof crossOriginIsolated!=='undefined'&&crossOriginIsolated;
-const S={api:false,ready:false,busy:false,load:0,model:'',mem:'',ctx:+LS('ctx',2048),batch:+LS('batch',128),thr:+LS('thr',iso()?2:1),budget:+LS('budget',1100),auto:LS('auto','1')==='1',crash:''};
-let W=null,abort=null,hist=[];
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const S={api:false,ready:false,busy:false,load:0,model:'',mem:'',ctx:+LS('ctx',2048),batch:+LS('batch',128),thr:+LS('thr',iso()?2:1),budget:+LS('budget',1100),auto:LS('auto','1')==='1',crash:'',gpu:LS('gpu','0')==='1',tone:LS('tone','0')==='1',talk:false};
+let W=null,abort=null,hist=[],dict=null,mr=null;
 const day=()=>new Date().toISOString().slice(0,10);
 function pr(c,t){const d=document.createElement('div');d.className='l '+c;d.textContent=t;$('#out').appendChild(d);$('#out').scrollTop=1e9;return d}
 function show(el,text){
@@ -48,7 +50,7 @@ function show(el,text){
   pre.appendChild(b);pre.appendChild(document.createTextNode(code));el.appendChild(pre)})}
 function bar(){
  const m=S.ready?'<span class="ok">'+S.model.replace(/\.gguf$/i,'')+' ●</span>':S.load?'<span class="wa">'+S.model.replace(/\.gguf$/i,'')+' lädt '+S.load+'%</span>':'<span class="er">kein Modell ○</span>';
- $('#top').innerHTML='<b>BUMBLEBEE</b>'+m+' <i>│</i> server '+(S.api?'<span class="ok">●</span>':'<span class="wa">○</span>')+' <i>│</i> thr '+S.thr+' <i>│</i> ctx '+S.ctx+' <i>│</i> '+(iso()?'iso✓':'iso✕')}
+ $('#top').innerHTML='<b>BUMBLEBEE</b>'+m+' <i>│</i> server '+(S.api?'<span class="ok">●</span>':'<span class="wa">○</span>')+' <i>│</i> thr '+S.thr+' <i>│</i> ctx '+S.ctx+' <i>│</i> '+(iso()?'iso✓':'iso✕')+' <i>│</i> gpu '+(S.gpu?'an':'aus')+(S.tone?' <i>│</i> ton':'')}
 const bad=()=>{try{return JSON.parse(LS('bad','[]'))}catch(e){return[]}};
 (function(){const c=LS('loading','');if(!c)return;localStorage.removeItem('bl_loading');try{const o=JSON.parse(c),b=bad();if(!b.includes(o.n))b.push(o.n);SET('bad',JSON.stringify(b));const n=+LS('crashes',0)+1;SET('crashes',n);S.budget=Math.max(150,Math.floor(o.mb*.6));SET('budget',S.budget);if(n>=2){S.auto=false;SET('auto','0')}S.crash='Safari wurde beim Laden von '+o.n+' beendet. Modell gesperrt, Budget '+S.budget+' MB.'+(n>=2?' Autoload AUS. /laden startet manuell.':'')}catch(e){}})();
 const IDB=new Promise((ok,no)=>{const r=indexedDB.open('bl1',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'path'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -102,41 +104,72 @@ async function loadModel(force){
  try{
   pr('s','[1/3] wllama laden ...');await loadMem();
   let es=[];try{es=await J('/api/esm');SET('esm',JSON.stringify(es))}catch(e){try{es=JSON.parse(LS('esm','[]'))}catch(x){es=[]}}
-  if(!es.length)es=['/web/esm/wllama.wasm'];
+  const w=es.filter(x=>x.endsWith('.wasm'));
+  if(!w.length){pr('e','Keine wllama.wasm gefunden. In a-Shell python3 bb.py neu starten, es lädt wllama nach.');return}
   const mod=await BBI('/web/esm/index.js');
   if(!mod||!mod.Wllama){pr('e','wllama nicht ladbar. Details: HomeLab/.debug.log');return}
-  const w=es.filter(x=>x.endsWith('.wasm')),cfg={default:w.find(x=>/wllama\.wasm$/.test(x))||w[0]},s1=w.find(x=>/single/.test(x)),mu=w.find(x=>/multi/.test(x));if(s1)cfg['single-thread/wllama.wasm']=s1;if(mu)cfg['multi-thread/wllama.wasm']=mu;
-  W=new mod.Wllama(cfg,{allowOffline:true,parallelDownloads:1,suppressNativeLog:true});pr('o','[1/3] wllama ok ('+w.length+' wasm)');
+  const pick=w.find(x=>/wasm\/wllama\.wasm$/.test(x))||w.find(x=>/wllama\.wasm$/.test(x))||w[0],cfg={default:pick},s1=w.find(x=>/single/.test(x)),mu=w.find(x=>/multi/.test(x));if(s1)cfg['single-thread/wllama.wasm']=s1;if(mu)cfg['multi-thread/wllama.wasm']=mu;
+  W=new mod.Wllama(cfg,{allowOffline:true,parallelDownloads:1,suppressNativeLog:true});pr('o','[1/3] wllama ok ('+w.length+' wasm, '+pick+')');
   pr('s','[2/3] lade '+m.n+' ('+m.mb+' MB, '+m.src+') ...');const line=pr('s','      0%');let last=-1;
   SET('loading',JSON.stringify({n:m.n,mb:m.mb}));S.load=1;bar();
-  await W.loadModelFromUrl(m.u,{n_ctx:S.ctx,n_batch:S.batch,n_threads:S.thr,progressCallback:({loaded,total})=>{const p=Math.max(1,Math.round(loaded/total*100));S.load=p;line.textContent='      '+p+'%  ('+Math.round(loaded/1048576)+' / '+Math.round(total/1048576)+' MB)';if(p>=last+25){last=p;bar()}}});
+  const lo={n_ctx:S.ctx,n_batch:S.batch,n_threads:S.thr,progressCallback:({loaded,total})=>{const p=Math.max(1,Math.round(loaded/total*100));S.load=p;line.textContent='      '+p+'%  ('+Math.round(loaded/1048576)+' / '+Math.round(total/1048576)+' MB)';if(p>=last+25){last=p;bar()}}};
+  if(!S.gpu)lo.n_gpu_layers=0;
+  await W.loadModelFromUrl(m.u,lo);
   localStorage.removeItem('bl_loading');SET('crashes',0);SET('model',m.n);S.load=0;S.ready=true;bar();LOG('Modell bereit: '+m.n);
-  pr('o','[3/3] bereit: '+m.n+' · ctx '+S.ctx+' · batch '+S.batch+' · threads '+S.thr);pr('s','Schreib etwas. /hilfe zeigt alle Befehle.')
+  pr('o','[3/3] bereit: '+m.n+' · ctx '+S.ctx+' · batch '+S.batch+' · threads '+S.thr+' · gpu '+(S.gpu?'an':'aus'));pr('s','Schreib etwas oder tippe DIKTAT. /hilfe zeigt alle Befehle.')
  }catch(e){localStorage.removeItem('bl_loading');S.load=0;bar();pr('e','Modellfehler: '+e.message);LOG('Modellfehler: '+(e&&e.stack||e))}}
 async function gen(msgs,on){
  let text='';abort=new AbortController();let it=null;
- try{it=await W.createChatCompletion(msgs,{nPredict:512,sampling:{temp:.4,top_k:40,top_p:.9},stream:true,abortSignal:abort.signal})}catch(e){LOG('v2-Aufruf: '+e.message);it=null}
- if(!it||!it[Symbol.asyncIterator])it=await W.createChatCompletion({messages:msgs,max_tokens:512,temperature:.4,top_p:.9,stream:true,abortSignal:abort.signal});
+ try{it=await W.createChatCompletion({messages:msgs,max_tokens:512,temperature:.4,top_k:40,top_p:.9,stream:true,abortSignal:abort.signal})}catch(e){LOG('v4-Aufruf: '+e.message);it=null}
+ if(!it||!it[Symbol.asyncIterator])it=await W.createChatCompletion(msgs,{nPredict:512,sampling:{temp:.4,top_k:40,top_p:.9},stream:true,abortSignal:abort.signal});
  try{for await(const c of it){text=c.currentText!==undefined?c.currentText:text+((c.choices&&c.choices[0]&&c.choices[0].delta&&c.choices[0].delta.content)||'');on(text)}}catch(e){if(!abort.signal.aborted)throw e}
  return text}
+function say(t,done){
+ if(!S.tone||!window.speechSynthesis||!t.trim()){done&&done();return}
+ try{const u=new SpeechSynthesisUtterance(t.replace(/```[\s\S]*?```/g,' Code. ').replace(/<[^>]*>/g,' '));u.lang='de-DE';u.onend=()=>{done&&done()};u.onerror=()=>{done&&done()};speechSynthesis.speak(u)}catch(e){done&&done()}}
 async function ask(text){
  if(S.busy)return;if(!S.ready){pr('e',S.load?'Modell lädt noch '+S.load+'% ...':'Noch kein Modell geladen. /laden');return}
- S.busy=true;$('#go').textContent='■';pr('u',text);hist.push({role:'user',content:text});let log='**Du:** '+text+'\n\n';
+ S.busy=true;$('#go').textContent='■';pr('u',text);hist.push({role:'user',content:text});let log='**Du:** '+text+'\n\n',spoken='';
  try{for(let r=0;r<4;r++){
   const msgs=[{role:'system',content:SYS+'\nGedaechtnis:\n'+(S.mem||'').slice(-800)},...hist.slice(-8)];const e=pr('a','');
   const full=await gen(msgs,t=>{e.textContent=t;$('#out').scrollTop=1e9});
-  const cs=calls(full);if(!cs.length){show(e,full);log+='**Bumblebee:** '+full+'\n\n';hist.push({role:'assistant',content:full.slice(0,1500)});break}
+  const cs=calls(full);if(!cs.length){show(e,full);spoken=full;log+='**Bumblebee:** '+full+'\n\n';hist.push({role:'assistant',content:full.slice(0,1500)});break}
   e.textContent=full.replace(/<tool_call>[\s\S]*$/,'').trim()||'(Werkzeug)';hist.push({role:'assistant',content:full.slice(0,1500)});
   for(const c of cs){pr('t','⚙ '+c.name+' '+JSON.stringify(c.args).slice(0,160));const res=await runTool(c.name,c.args);pr('s',res.slice(0,240)+(res.length>240?' …':''));hist.push({role:'user',content:'<tool_response>\n'+res.slice(0,2000)+'\n</tool_response>'});log+='_Werkzeug '+c.name+'_\n\n'}
  }}catch(e){pr('e','Fehler: '+e.message);LOG('Chatfehler: '+(e&&e.stack||e))}
- try{await fs.append('sessions/'+day()+'.md',log)}catch(e){}S.busy=false;$('#go').textContent='⏎'}
-const HELP='Befehle:\n/hilfe  /neu  /clear\n/modelle  /modell <nr|name>  /laden\n/ctx N  /threads N  /batch N  /budget MB  (gilt nach Neuladen)\n/dateien  /cat <pfad>  /rm <pfad>  /suche <text>  /ausfuehren <pfad>\n/mem [text]  Gedächtnis zeigen oder ergänzen   /export  Zip für Hermes\n/server  /diag  /log  /reset  (Cache und Service Worker löschen)';
-const LOGS=[];
+ try{await fs.append('sessions/'+day()+'.md',log)}catch(e){}S.busy=false;$('#go').textContent='⏎';
+ say(spoken,()=>{if(S.talk)setTimeout(diktat,300)})}
+function diktat(){
+ if(dict){dict.stop();return}
+ if(!SR){pr('e','Diktat nicht verfügbar. Nutze das Mikrofon der iOS-Tastatur.');S.talk=false;$('#kges').classList.remove('on');return}
+ const r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=false;dict=r;let txt='';$('#kdik').classList.add('on');
+ r.onresult=e=>{txt='';for(const x of e.results)txt+=x[0].transcript;$('#in').value=txt};
+ r.onerror=e=>{LOG('Diktat: '+e.error);pr('e','Diktat-Fehler: '+e.error);S.talk=false;$('#kges').classList.remove('on')};
+ r.onend=()=>{dict=null;$('#kdik').classList.remove('on');const t=txt.trim();if(t){$('#in').value='';submit(t)}};
+ try{r.start()}catch(e){dict=null;$('#kdik').classList.remove('on');pr('e','Diktat startet nicht: '+e.message)}}
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+async function memo(){
+ if(mr&&mr.state==='recording'){mr.stop();return}
+ let strm;try{strm=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){pr('e','Mikrofon verweigert (Safari: Einstellungen für Webseiten).');return}
+ const mt=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));let ch=[];
+ try{mr=new MediaRecorder(strm,mt?{mimeType:mt}:undefined)}catch(e){pr('e','Aufnahme nicht möglich: '+e.message);strm.getTracks().forEach(t=>t.stop());return}
+ const t0=Date.now(),ln=pr('e','● REC 0:00  (MEMO erneut tippen = Stopp)');$('#kmemo').classList.add('on');const iv=setInterval(()=>ln.textContent='● REC '+fmt((Date.now()-t0)/1000)+'  (MEMO erneut tippen = Stopp)',500);
+ mr.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+ mr.onstop=async()=>{clearInterval(iv);strm.getTracks().forEach(t=>t.stop());$('#kmemo').classList.remove('on');const type=mr.mimeType||'audio/mp4',blob=new Blob(ch,{type}),ext=/mp4/.test(type)?'m4a':'webm',path='inbox/audio/memo-'+new Date().toISOString().replace(/[-:T]/g,'').slice(0,14)+'.'+ext;
+  ln.className='l s';ln.textContent='Memo '+fmt((Date.now()-t0)/1000)+' · '+Math.round(blob.size/1024)+' KB';const au=document.createElement('audio');au.controls=true;au.src=URL.createObjectURL(blob);$('#out').appendChild(au);
+  const st=pr('s','speichere ...');try{const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)});const r=await P('/api/blob',{path,b64});if(r.error)throw new Error(r.error);st.className='l o';st.textContent='✓ gespeichert: '+path}catch(e){st.className='l e';st.textContent='✕ nicht gespeichert (Server aus). Memo bleibt nur hier sichtbar.'}$('#out').scrollTop=1e9};
+ mr.start(250)}
+const HELP='Befehle:\n/hilfe  /neu  /clear\n/diktat  Sprache zu Text, sendet nach der Pause\n/gespraech an|aus  Diktat, Antwort vorlesen, wieder zuhören\n/ton an|aus  Antworten vorlesen   /memo  Sprachmemo aufnehmen\n/modelle  /modell <nr|name>  /laden  /gpu an|aus\n/ctx N  /threads N  /batch N  /budget MB  (gilt nach Neuladen)\n/dateien  /cat <pfad>  /rm <pfad>  /suche <text>  /ausfuehren <pfad>\n/mem [text]  Gedächtnis zeigen oder ergänzen   /export  Zip für Hermes\n/server  /diag  /reset  (Cache und Service Worker löschen)';
 async function cmd(line){
  const [c,...r]=line.trim().split(/\s+/),a=r.join(' ');
  if(c==='/hilfe')return pr('s',HELP);
  if(c==='/clear'){$('#out').textContent='';return}
  if(c==='/neu'){hist=[];return pr('s','Verlauf geleert.')}
+ if(c==='/diktat')return diktat();
+ if(c==='/memo')return memo();
+ if(c==='/ton'){S.tone=a?/an|ein|on/i.test(a):!S.tone;SET('tone',S.tone?'1':'0');bar();return pr('s','Ton '+(S.tone?'an':'aus'))}
+ if(c==='/gespraech'){S.talk=a?/an|ein|on/i.test(a):!S.talk;$('#kges').classList.toggle('on',S.talk);if(S.talk){S.tone=true;SET('tone','1');bar();pr('s','Gespräch an: sprich nach dem Signal, die Antwort wird vorgelesen.');return diktat()}return pr('s','Gespräch aus.')}
+ if(c==='/gpu'){S.gpu=a?/an|ein|on/i.test(a):!S.gpu;SET('gpu',S.gpu?'1':'0');bar();return pr('s','GPU '+(S.gpu?'an':'aus')+'. Gilt nach Neuladen. Bei Abstürzen wieder aus.')}
  if(c==='/modelle'){const ms=await models();ms.forEach((m,i)=>pr(m.n===S.model?'o':'s',(i+1)+'. '+m.n+' · '+m.mb+' MB · '+m.src+(m.note?' · '+m.note:'')+(bad().includes(m.n)?' · GESPERRT':m.mb>S.budget?' · über Budget':'')));return pr('s','Budget '+S.budget+' MB. /modell <nr|name> lädt neu.')}
  if(c==='/modell'){const ms=await models();const f=ms[+a-1]||ms.find(x=>x.n.includes(a.toLowerCase()));if(!f)return pr('e','Nicht gefunden. /modelle');SET('model',f.n);SET('forced',f.n);pr('s','Seite lädt neu mit '+f.n+' ...');setTimeout(()=>location.reload(),400);return}
  if(c==='/laden'){if(S.ready)return pr('s','Schon geladen.');localStorage.removeItem('bl_bad');S.auto=true;SET('auto','1');return loadModel()}
@@ -149,8 +182,7 @@ async function cmd(line){
  if(c==='/mem'){if(a){await remember(a);return pr('o','gemerkt')}return pr('s',S.mem||'(leer)')}
  if(c==='/export'){if(!S.api)return pr('e','Export braucht den Server.');const x=await P('/api/export',{});return pr('o','Export: '+(x.path||x.error)+' ('+Math.round((x.size||0)/1024)+' KB), liegt unter HomeLab/outbox')}
  if(c==='/server'){await ping();return pr(S.api?'o':'e',S.api?'Server erreichbar.':'Server nicht erreichbar. In a-Shell: python3 bb.py')}
- if(c==='/log')return pr('s',LOGS.slice(-25).join('\n')||'(leer)');
- if(c==='/diag'){const s={origin:location.origin,isolated:iso(),webgpu:!!navigator.gpu,modell:S.model,bereit:S.ready,budget:S.budget,ctx:S.ctx,batch:S.batch,threads:S.thr,gesperrt:bad(),ram:window.BBMEM?window.BBMEM.estimate():null};if(S.api){try{s.server=await J('/api/diag')}catch(e){}}return pr('s',JSON.stringify(s,null,1))}
+ if(c==='/diag'){const s={origin:location.origin,isolated:iso(),webgpu:!!navigator.gpu,gpu_genutzt:S.gpu,sprache:!!SR,modell:S.model,bereit:S.ready,budget:S.budget,ctx:S.ctx,batch:S.batch,threads:S.thr,gesperrt:bad(),ram:window.BBMEM?window.BBMEM.estimate():null};if(S.api){try{s.server=await J('/api/diag')}catch(e){}}return pr('s',JSON.stringify(s,null,1))}
  if(c==='/reset'){for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k);['bl_bad','bl_crashes','bl_loading','bl_forced'].forEach(k=>localStorage.removeItem(k));pr('s','Cache gelöscht. Seite lädt neu ...');return setTimeout(()=>location.reload(),500)}
  pr('e','Unbekannter Befehl. /hilfe')}
 function submit(t){t=t.trim();if(!t)return;if(t[0]==='/'){pr('u',t);cmd(t).catch(e=>pr('e','Fehler: '+e.message))}else ask(t)}
@@ -161,7 +193,7 @@ document.querySelectorAll('#keys button').forEach(b=>b.onclick=()=>submit(b.data
 window.addEventListener('error',e=>LOG('JS-Fehler: '+e.message));
 window.addEventListener('unhandledrejection',e=>LOG('Promise-Fehler: '+(e.reason&&e.reason.message||e.reason)));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(()=>LOG('SW aktiv')).catch(e=>LOG('SW: '+e.message));
-(async()=>{bar();pr('a','BUMBLEBEE lokal · Programmieren und Deutsch, offline auf dem iPhone');LOG('Start | '+location.origin+' | iso='+iso()+' | gpu='+!!navigator.gpu);
+(async()=>{bar();pr('a','BUMBLEBEE lokal · Programmieren und Deutsch, offline auf dem iPhone');LOG('Start | '+location.origin+' | iso='+iso()+' | gpu='+!!navigator.gpu+' | sprache='+!!SR);
  if(S.crash)pr('e',S.crash);await ping();const c=await fs.read('MEMORY.md');if(c!==null)S.mem=c;bar();
  pr('s','Server '+(S.api?'verbunden':'aus (Chat läuft trotzdem)')+' · Budget '+S.budget+' MB · Threads '+S.thr+' · /hilfe');
  const forced=LS('forced','');if(forced){localStorage.removeItem('bl_forced');S.budget=Math.max(S.budget,99999);loadModel(forced)}else if(S.auto)loadModel();else pr('s','Autoload aus. /laden zum Starten.');

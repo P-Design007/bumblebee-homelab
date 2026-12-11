@@ -9,6 +9,7 @@ def log(m):
             f.write(s+"\n");f.flush();os.fsync(f.fileno())
     except Exception:pass
 os.chdir(HERE);sys.path.insert(0,HERE)
+WLLAMA_URL=os.environ.get("BB_WLLAMA_URL","https://registry.npmjs.org/@wllama/wllama/-/wllama-4.0.0.tgz")
 URL_TAG='<script src="/web/bbimport.js"></script>\n<script src="/web/memguard.js"></script>\n'
 ICON_TAG='<link rel="apple-touch-icon" href="/web/icon-180.png">'
 HEAD_TAG='<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bumblebee">'+ICON_TAG
@@ -42,24 +43,49 @@ def ensure_icons():
             out.append(n+" neu")
         else:out.append(n+" da")
     return out
-def make_silence(path,seconds=600,rate=8000):
+def make_silence(path,seconds=1800,rate=8000):
     import wave
     w=wave.open(path,"wb");w.setnchannels(1);w.setsampwidth(1);w.setframerate(rate)
     chunk=bytes([128])*rate
     for _ in range(seconds):w.writeframes(chunk)
     w.close()
 def keepalive():
-    p=os.path.join(HERE,"silence.wav");fails=0
+    p=os.path.join(HERE,"silence.wav")
     try:
         if not os.path.exists(p):make_silence(p)
     except Exception as e:
         log("keep: silence.wav nicht erzeugt: "+repr(e));return
-    while fails<3:
-        t=time.time();log("keep: play silence.wav startet");rc=os.system('play "%s"'%p);dt=time.time()-t
-        log("keep: play beendet nach %d s, Code %s"%(dt,rc))
-        fails=fails+1 if dt<5 else 0
-        time.sleep(1)
-    log("keep: aufgegeben (play nicht verfuegbar?)")
+    log("keep: play silence.wav (30 Min) startet")
+    rc=os.system('play "%s"'%p)
+    log("keep: play meldet Code %s. Ein Player-Fenster ist dabei normal."%rc)
+def esm_bad():
+    d=os.path.join(HERE,"web","esm");bad=[]
+    for root,_,files in os.walk(d):
+        for n in files:
+            f=os.path.join(root,n)
+            with open(f,"rb") as fh:h=fh.read(64)
+            if n.endswith(".wasm"):ok=h[:4]==b"\0asm"
+            elif n.endswith((".js",".mjs")):ok=os.path.getsize(f)>2000 and not h.lstrip().startswith(b"<") and not h.startswith(b"404")
+            else:ok=True
+            if not ok:bad.append(f)
+    return bad
+def heal_wllama():
+    import urllib.request,tarfile,io
+    d=os.path.join(HERE,"web","esm");os.makedirs(d,exist_ok=True)
+    bad=esm_bad()
+    wasm=[n for _,_,fs in os.walk(d) for n in fs if n.endswith(".wasm")]
+    if not bad and os.path.exists(os.path.join(d,"index.js")) and wasm:return "wllama ok"
+    for f in bad:os.remove(f)
+    log("2b wllama fehlt oder ist defekt, lade "+WLLAMA_URL)
+    data=urllib.request.urlopen(WLLAMA_URL,timeout=180).read()
+    n=0
+    with tarfile.open(fileobj=io.BytesIO(data),mode="r:gz") as t:
+        for m in t.getmembers():
+            if m.isfile() and m.name.startswith("package/esm/") and m.name.endswith((".js",".mjs",".wasm")):
+                out=os.path.join(d,m.name[len("package/esm/"):]);os.makedirs(os.path.dirname(out),exist_ok=True)
+                with open(out,"wb") as f:f.write(t.extractfile(m).read())
+                n+=1
+    return "wllama geladen: %d Dateien"%n
 def patch_manifest(txt):
     try:m=json.loads(txt)
     except Exception:m={}
@@ -95,12 +121,10 @@ def read(rel):
     with open(os.path.join(HERE,rel),encoding="utf-8") as f:return f.read()
 def check_esm():
     d=os.path.join(HERE,"web","esm");out=[]
-    for n in sorted(os.listdir(d)):
-        f=os.path.join(d,n)
-        if not os.path.isfile(f):continue
-        with open(f,"rb") as fh:h=fh.read(64)
-        ok=(h[:4]==b"\0asm") if n.endswith(".wasm") else (len(h)>0 and not h.lstrip().startswith(b"<"))
-        out.append("%s %d B %s"%(n,os.path.getsize(f),"ok" if ok else "DEFEKT"))
+    for root,_,files in os.walk(d):
+        for n in sorted(files):
+            f=os.path.join(root,n)
+            out.append("%s %d B"%(os.path.relpath(f,d),os.path.getsize(f)))
     return out
 def install(L):
     old=L.H.static
@@ -131,8 +155,9 @@ def main():
     miss=[n for n in need if not os.path.exists(os.path.join(HERE,n))]
     if not os.path.exists(os.path.join(HERE,"web","lokal.html")) and not os.path.exists(os.path.join(HERE,"web","lab.html")):miss.append("web/lokal.html")
     if miss:log("FEHLT: "+", ".join(miss)+" - Download-Befehl erneut ausfuehren.");return 1
-    if not os.path.isdir(os.path.join(HERE,"web","esm")):log("FEHLT: web/esm (wllama).");return 1
-    log("2 wllama-Dateien: "+"; ".join(check_esm()))
+    try:log("2 "+heal_wllama())
+    except Exception as e:log("2 wllama konnte nicht geladen werden: "+repr(e)+" (Internet an?)")
+    log("2c Dateien in web/esm: "+"; ".join(check_esm()))
     try:log("3 Icons: "+", ".join(ensure_icons()))
     except Exception as e:log("3 Icons nicht erzeugt: "+repr(e))
     log("4 importiere bumblebee_lab")
