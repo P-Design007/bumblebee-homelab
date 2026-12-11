@@ -9,7 +9,7 @@ def log(m):
             f.write(s+"\n");f.flush();os.fsync(f.fileno())
     except Exception:pass
 os.chdir(HERE);sys.path.insert(0,HERE)
-URL_TAG='<script src="/web/memguard.js"></script>\n'
+URL_TAG='<script src="/web/bbimport.js"></script>\n<script src="/web/memguard.js"></script>\n'
 HEAD_TAG='<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bumblebee">'
 HF="https://huggingface.co/bartowski/"
 CAT=("{n:'qwen2.5-coder-1.5b-q4_k_m.gguf',mb:940,u:'"+HF+"Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',note:'Code, Deutsch ok'},"
@@ -19,8 +19,8 @@ def patch_lab(h):
     def sub(name,a,b,count=1):
         nonlocal h
         if a in h:h=h.replace(a,b,count);done.append(name)
-    sub("memguard",'<script>',URL_TAG+'<script>')
-    sub("wllama-warten","mod=await import(u);","mod=await import(u);if(window.BBREADY)await window.BBREADY;")
+    sub("skripte",'<script>',URL_TAG+'<script>')
+    sub("import-leiter","mod=await import(u);","mod=await window.BBIMPORT(u);if(window.BBREADY)await window.BBREADY;")
     sub("lokale-modelle-bis-4GB","m.mb<=1000","m.mb<=4000")
     sub("katalog","const CAT=[","const CAT=["+CAT)
     sub("app-icon","</head>",HEAD_TAG+"</head>")
@@ -29,12 +29,21 @@ def patch_mem(h):
     import re
     done=[]
     a="import(CDN + 'index.js')"
-    if a in h:h=h.replace(a,"import('/web/esm/index.js').catch(() => import(CDN + 'index.js'))",1);done.append("lokales-wllama")
+    if a in h:h=h.replace(a,"(window.BBIMPORT?window.BBIMPORT('/web/esm/index.js'):import('/web/esm/index.js')).catch(() => import(CDN + 'index.js'))",1);done.append("gemeinsames-wllama")
     h2=re.sub(r"\(async \(\) => \{(\s*)let mod;",lambda m:"window.BBREADY = (async () => {"+m.group(1)+"let mod;",h,count=1)
     if h2!=h:h=h2;done.append("BBREADY")
     return h,done
 def read(rel):
     with open(os.path.join(HERE,rel),encoding="utf-8") as f:return f.read()
+def check_esm():
+    d=os.path.join(HERE,"web","esm");out=[]
+    for n in sorted(os.listdir(d)):
+        f=os.path.join(d,n)
+        if not os.path.isfile(f):continue
+        with open(f,"rb") as fh:h=fh.read(64)
+        ok=(h[:4]==b"\0asm") if n.endswith(".wasm") else (len(h)>0 and not h.lstrip().startswith(b"<"))
+        out.append("%s %d B %s"%(n,os.path.getsize(f),"ok" if ok else "DEFEKT"))
+    return out
 def install(L):
     old=L.H.static
     def static(self,p):
@@ -54,28 +63,29 @@ def main():
     args=sys.argv[1:]
     open(LOG,"w").close()
     log("1 start, Ordner "+HERE)
-    need=["bumblebee_lab.py","web/lab.html","web/memguard.js"]
+    need=["bumblebee_lab.py","web/lab.html","web/memguard.js","web/bbimport.js"]
     miss=[n for n in need if not os.path.exists(os.path.join(HERE,n))]
-    if miss:log("FEHLT: "+", ".join(miss)+" - Installer erneut ausfuehren.");return 1
+    if miss:log("FEHLT: "+", ".join(miss)+" - Download-Befehl erneut ausfuehren.");return 1
     if not os.path.isdir(os.path.join(HERE,"web","esm")):log("FEHLT: web/esm (wllama).");return 1
-    log("2 Dateien da, importiere bumblebee_lab")
+    log("2 wllama-Dateien: "+"; ".join(check_esm()))
+    log("3 importiere bumblebee_lab")
     import bumblebee_lab as L
-    log("3 import ok, installiere Patches")
+    log("4 import ok, installiere Patches")
     install(L)
-    log("4 Patches Seite: "+(", ".join(patch_lab(read("web/lab.html"))[1]) or "keine"))
-    log("5 Patches RAM-Autopilot: "+(", ".join(patch_mem(read("web/memguard.js"))[1]) or "keine"))
+    log("5 Patches Seite: "+(", ".join(patch_lab(read("web/lab.html"))[1]) or "keine"))
+    log("6 Patches RAM-Autopilot: "+(", ".join(patch_mem(read("web/memguard.js"))[1]) or "keine"))
     url="http://127.0.0.1:%d/?v=%d"%(L.PORT,int(time.time()))
     try:
         srv=L.serve(L.PORT)
         threading.Thread(target=srv.serve_forever,daemon=True).start()
-        log("6 Server laeuft: http://127.0.0.1:%d"%L.PORT)
+        log("7 Server laeuft: http://127.0.0.1:%d"%L.PORT)
     except OSError as e:
-        log("6 Port %d belegt (%s). Alter Server laeuft noch, a-Shell neu starten, damit die Patches gelten."%(L.PORT,e))
+        log("7 Port %d belegt (%s). a-Shell neu starten, damit die Patches gelten."%(L.PORT,e))
     if "--open" in args:
-        log("7 vor open");os.system('open "%s"'%url);log("8 nach open")
+        log("8 vor open");os.system('open "%s"'%url);log("9 nach open")
     else:
-        log("7 Safari: "+url+"  (automatisch mit: python3 bb.py --open)")
-    log("Fenster offen lassen. Stopp: Strg+C. Log: bb_log.txt")
+        log("8 Safari: "+url+"  (automatisch mit: python3 bb.py --open)")
+    log("Fenster offen lassen. Stopp: Strg+C. Log: bb_log.txt, Seite: HomeLab/.debug.log")
     try:
         while True:time.sleep(5)
     except KeyboardInterrupt:log("Beendet.")
