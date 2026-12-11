@@ -48,6 +48,8 @@ def install(L):
     old=L.H.static
     def static(self,p):
         q=urllib.parse.unquote(p)
+        if q=="/" and os.path.exists(os.path.join(HERE,"web","lokal.html")):
+            return old(self,"/web/lokal.html")
         if q=="/":q="/web/lab.html"
         if q in("/web/lab.html","/web/memguard.js"):
             try:
@@ -63,8 +65,9 @@ def main():
     args=sys.argv[1:]
     open(LOG,"w").close()
     log("1 start, Ordner "+HERE)
-    need=["bumblebee_lab.py","web/lab.html","web/memguard.js","web/bbimport.js"]
+    need=["bumblebee_lab.py","web/memguard.js","web/bbimport.js"]
     miss=[n for n in need if not os.path.exists(os.path.join(HERE,n))]
+    if not os.path.exists(os.path.join(HERE,"web","lokal.html")) and not os.path.exists(os.path.join(HERE,"web","lab.html")):miss.append("web/lokal.html")
     if miss:log("FEHLT: "+", ".join(miss)+" - Download-Befehl erneut ausfuehren.");return 1
     if not os.path.isdir(os.path.join(HERE,"web","esm")):log("FEHLT: web/esm (wllama).");return 1
     log("2 wllama-Dateien: "+"; ".join(check_esm()))
@@ -72,19 +75,21 @@ def main():
     import bumblebee_lab as L
     log("4 import ok, installiere Patches")
     install(L)
-    log("5 Patches Seite: "+(", ".join(patch_lab(read("web/lab.html"))[1]) or "keine"))
-    log("6 Patches RAM-Autopilot: "+(", ".join(patch_mem(read("web/memguard.js"))[1]) or "keine"))
+    lokal=os.path.exists(os.path.join(HERE,"web","lokal.html"))
+    log("5 Startseite: "+("web/lokal.html" if lokal else "web/lab.html (gepatcht)")+" | alt: /web/lab.html")
+    if os.path.exists(os.path.join(HERE,"web","lab.html")):log("6 Patches lab.html: "+(", ".join(patch_lab(read("web/lab.html"))[1]) or "keine"))
+    log("7 Patches RAM-Autopilot: "+(", ".join(patch_mem(read("web/memguard.js"))[1]) or "keine"))
     url="http://127.0.0.1:%d/?v=%d"%(L.PORT,int(time.time()))
     try:
         srv=L.serve(L.PORT)
         threading.Thread(target=srv.serve_forever,daemon=True).start()
-        log("7 Server laeuft: http://127.0.0.1:%d"%L.PORT)
+        log("8 Server laeuft: http://127.0.0.1:%d"%L.PORT)
     except OSError as e:
-        log("7 Port %d belegt (%s). a-Shell neu starten, damit die Patches gelten."%(L.PORT,e))
+        log("8 Port %d belegt (%s). a-Shell neu starten, damit die Patches gelten."%(L.PORT,e))
     if "--open" in args:
-        log("8 vor open");os.system('open "%s"'%url);log("9 nach open")
+        log("9 vor open");os.system('open "%s"'%url);log("10 nach open")
     else:
-        log("8 Safari: "+url+"  (automatisch mit: python3 bb.py --open)")
+        log("9 Safari: "+url+"  (automatisch mit: python3 bb.py --open)")
     log("Fenster offen lassen. Stopp: Strg+C. Log: bb_log.txt, Seite: HomeLab/.debug.log")
     try:
         while True:time.sleep(5)

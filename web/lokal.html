@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bumblebee"><title>Bumblebee lokal</title>
+<style>
+:root{--a:#ffb000;--g:#6bff9e;--c:#5fd7ff;--r:#ff6b5a;--d:#8a8a80;--t:#e8e6dc;--m:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--t);font:14px/1.45 var(--m)}
+body{display:flex;flex-direction:column;height:100dvh}
+#top{padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;border-bottom:1px solid #2a2a22;color:var(--a);font-size:12px;white-space:nowrap;overflow-x:auto}
+#top b{color:#000;background:var(--a);padding:0 6px;border-radius:3px;margin-right:6px}#top i{font-style:normal;color:var(--d)}
+.ok{color:var(--g)}.er{color:var(--r)}.wa{color:var(--a)}
+#out{flex:1;overflow:auto;padding:8px 12px;-webkit-overflow-scrolling:touch}
+.l{white-space:pre-wrap;word-break:break-word;margin:3px 0}.u{color:var(--a)}.a{color:var(--t)}.t{color:var(--c)}.s{color:var(--d)}.e{color:var(--r)}.o{color:var(--g)}
+.u::before{content:"› ";color:var(--a)}.a::before{content:"⬢ ";color:var(--a)}
+pre{background:#0c0c08;border:1px solid #2a2a22;border-radius:6px;padding:8px;overflow-x:auto;margin:4px 0;white-space:pre}
+pre button{float:right;margin:-2px -2px 4px 8px}
+#keys{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;border-top:1px solid #1d1d18}
+button{font:600 12px var(--m);color:var(--a);background:#0c0c08;border:1px solid #4a3c10;border-radius:6px;padding:7px 10px;white-space:nowrap;touch-action:manipulation}
+button:active{background:var(--a);color:#000}
+#f{display:flex;align-items:flex-end;gap:8px;padding:6px 12px calc(env(safe-area-inset-bottom) + 8px);border-top:1px solid #2a2a22}
+#pr{color:var(--a);padding-bottom:6px}
+#in{flex:1;background:transparent;border:0;outline:0;resize:none;color:#fff;font:inherit;max-height:26vh;caret-color:var(--a)}
+#in::placeholder{color:#55554c}
+</style></head><body>
+<div id="top"></div><div id="out"></div>
+<div id="keys"><button data-c="/hilfe">HILFE</button><button data-c="/modelle">MODELLE</button><button data-c="/dateien">DATEIEN</button><button data-c="/mem">GEDÄCHTNIS</button><button data-c="/diag">DIAGNOSE</button><button data-c="/neu">NEU</button></div>
+<form id="f"><span id="pr">›</span><textarea id="in" rows="1" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Nachricht oder /hilfe"></textarea><button id="go">⏎</button></form>
+<script src="/web/bbimport.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const LS=(k,d)=>{const v=localStorage.getItem('bl_'+k);return v===null?d:v};
+const SET=(k,v)=>localStorage.setItem('bl_'+k,v);
+const J=async(u,o)=>(await fetch(u,o)).json();
+const P=(u,d)=>J(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+const LOG=m=>{try{fetch('/api/log',{method:'POST',body:JSON.stringify({msg:'[lokal] '+m})}).catch(()=>{})}catch(e){}};
+const BBI=u=>window.BBIMPORT?window.BBIMPORT(u):import(u);
+const iso=()=>typeof crossOriginIsolated!=='undefined'&&crossOriginIsolated;
+const S={api:false,ready:false,busy:false,load:0,model:'',mem:'',ctx:+LS('ctx',2048),batch:+LS('batch',128),thr:+LS('thr',iso()?2:1),budget:+LS('budget',1000),auto:LS('auto','1')==='1',crash:''};
+let W=null,abort=null,hist=[];
+const day=()=>new Date().toISOString().slice(0,10);
+function pr(c,t){const d=document.createElement('div');d.className='l '+c;d.textContent=t;$('#out').appendChild(d);$('#out').scrollTop=1e9;return d}
+function show(el,text){
+ if(!text.includes('```')){el.textContent=text;return}
+ el.textContent='';text.split('```').forEach((p,i)=>{
+  if(i%2===0){el.appendChild(document.createTextNode(p));return}
+  const code=p.replace(/^[^\n]*\n/,'');const pre=document.createElement('pre');const b=document.createElement('button');b.type='button';b.textContent='KOPIEREN';
+  b.onclick=()=>{try{navigator.clipboard.writeText(code);b.textContent='OK'}catch(e){b.textContent='FEHLER'}};
+  pre.appendChild(b);pre.appendChild(document.createTextNode(code));el.appendChild(pre)})}
+function bar(){
+ const m=S.ready?'<span class="ok">'+S.model.replace(/\.gguf$/i,'')+' ●</span>':S.load?'<span class="wa">'+S.model.replace(/\.gguf$/i,'')+' lädt '+S.load+'%</span>':'<span class="er">kein Modell ○</span>';
+ $('#top').innerHTML='<b>BUMBLEBEE</b>'+m+' <i>│</i> server '+(S.api?'<span class="ok">●</span>':'<span class="wa">○</span>')+' <i>│</i> thr '+S.thr+' <i>│</i> ctx '+S.ctx+' <i>│</i> '+(iso()?'iso✓':'iso✕')}
+const bad=()=>{try{return JSON.parse(LS('bad','[]'))}catch(e){return[]}};
+(function(){const c=LS('loading','');if(!c)return;localStorage.removeItem('bl_loading');try{const o=JSON.parse(c),b=bad();if(!b.includes(o.n))b.push(o.n);SET('bad',JSON.stringify(b));const n=+LS('crashes',0)+1;SET('crashes',n);S.budget=Math.max(150,Math.floor(o.mb*.6));SET('budget',S.budget);if(n>=2){S.auto=false;SET('auto','0')}S.crash='Safari wurde beim Laden von '+o.n+' beendet. Modell gesperrt, Budget '+S.budget+' MB.'+(n>=2?' Autoload AUS. /laden startet manuell.':'')}catch(e){}})();
+const IDB=new Promise((ok,no)=>{const r=indexedDB.open('bl1',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'path'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(m,fn)=>{const db=await IDB;return new Promise((ok,no)=>{const t=db.transaction('f',m),s=t.objectStore('f'),r=fn(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
+const lget=p=>tx('readonly',s=>s.get(p)),lput=o=>tx('readwrite',s=>s.put(o)),lall=()=>tx('readonly',s=>s.getAll()),ldel=p=>tx('readwrite',s=>s.delete(p));
+const fs={
+ async list(){const m={};((await lall())||[]).forEach(x=>{m[x.path]={path:x.path,size:(x.content||'').length}});if(S.api){try{(await J('/api/tree')).forEach(x=>{m[x.path]=x})}catch(e){}}return Object.values(m).sort((a,b)=>a.path<b.path?-1:1)},
+ async read(p){const o=await lget(p);if(S.api&&!(o&&o.dirty)){try{const r=await J('/api/read?path='+encodeURIComponent(p));if(r.content!==undefined){await lput({path:p,content:r.content});return r.content}}catch(e){}}return o?o.content:null},
+ async write(p,c){await lput({path:p,content:c,dirty:true});if(S.api){try{const r=await P('/api/write',{path:p,content:c});if(r.ok)await lput({path:p,content:c});else return r}catch(e){}}return{ok:true}},
+ async append(p,c){const old=(await fs.read(p))||'';return fs.write(p,old+c)},
+ async del(p){await ldel(p);if(S.api)try{await P('/api/delete',{path:p})}catch(e){}},
+ async sync(){for(const o of (await lall())||[]){try{if(o.dirty){const r=await P('/api/write',{path:o.path,content:o.content});if(r.ok){o.dirty=false;await lput(o)}}}catch(e){break}}}
+};
+async function ping(){let ok=false;try{const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);const r=await fetch('/api/ping',{signal:c.signal,cache:'no-store'});clearTimeout(t);ok=r.ok}catch(e){}
+ const was=S.api;S.api=ok;if(ok&&!was){await fs.sync();const c=await fs.read('MEMORY.md');if(c!==null)S.mem=c;LOG('Server erreichbar')}if(!ok&&was)LOG('Server aus');bar()}
+async function remember(f){const line='- '+day()+': '+f+'\n';S.mem=(S.mem||'')+line;await fs.append('MEMORY.md',line);bar()}
+const HF='https://huggingface.co/';
+const CAT=[
+ {n:'granite-4.0-350m-q4_k_m.gguf',mb:237,u:HF+'ibm-granite/granite-4.0-350m-GGUF/resolve/main/granite-4.0-350m-Q4_K_M.gguf',note:'klein, schnell'},
+ {n:'llama-3.2-1b-q4_k_m.gguf',mb:808,u:HF+'bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf',note:'Deutsch ok'},
+ {n:'qwen2.5-coder-1.5b-q4_k_m.gguf',mb:940,u:HF+'bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf',note:'Code'},
+ {n:'llama-3.2-3b-q4_k_m.gguf',mb:1926,u:HF+'bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',note:'3B, kann Safari beenden'}];
+async function models(){let sv=[];try{sv=await J('/api/models');SET('models',JSON.stringify(sv))}catch(e){try{sv=JSON.parse(LS('models','[]'))}catch(x){sv=[]}}
+ const o=sv.filter(m=>m.mb<=4000).map(m=>({n:m.name,mb:m.mb,u:location.origin+'/'+m.name,src:'lokal',note:''}));
+ CAT.forEach(c=>{if(!o.some(x=>x.n.toLowerCase()===c.n))o.push(Object.assign({src:'HF'},c))});return o.sort((a,b)=>a.mb-b.mb)}
+const TOOLS=[{name:'list_files',description:'Listet alle Dateien im HomeLab.',parameters:{type:'object',properties:{}}},{name:'read_file',description:'Liest eine Datei.',parameters:{type:'object',properties:{path:{type:'string'}},required:['path']}},{name:'write_file',description:'Schreibt eine Datei (ueberschreibt).',parameters:{type:'object',properties:{path:{type:'string'},content:{type:'string'}},required:['path','content']}},{name:'search_files',description:'Sucht Text in allen Dateien.',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}},{name:'remember',description:'Merkt einen dauerhaften Fakt im Gedaechtnis.',parameters:{type:'object',properties:{fact:{type:'string'}},required:['fact']}},{name:'run_python',description:'Fuehrt eine .py-Datei aus (Nutzer muss bestaetigen).',parameters:{type:'object',properties:{path:{type:'string'}},required:['path']}}];
+const SYS='Du bist Bumblebee, ein Assistent fuer Programmierung und Alltag. Antworte immer auf Deutsch, kurz und praezise. Code steht in Codebloecken.\nDu darfst Werkzeuge aufrufen:\n<tools>\n'+JSON.stringify(TOOLS)+'\n</tools>\nFuer einen Aufruf antworte nur mit:\n<tool_call>\n{"name": "<funktionsname>", "arguments": {<argumente>}}\n</tool_call>\nDanach bekommst du das Ergebnis und antwortest dem Nutzer. Ohne Werkzeug antworte normal. Pfade sind relativ zum HomeLab, ohne "..".';
+async function runTool(name,a){a=a||{};
+ if(name==='list_files')return(await fs.list()).map(x=>x.path+' ('+x.size+' B)').join('\n')||'(leer)';
+ if(name==='read_file'){const c=await fs.read(a.path);return c===null?'FEHLER: nicht gefunden':c.slice(0,2500)}
+ if(name==='write_file'){const r=await fs.write(a.path,String(a.content||''));return r.error?'FEHLER: '+r.error:'ok, gespeichert: '+a.path}
+ if(name==='search_files'){const q=String(a.query||'').toLowerCase(),h=[];for(const f of await fs.list()){const c=await fs.read(f.path);if(c&&c.toLowerCase().includes(q)){const i=c.toLowerCase().indexOf(q);h.push(f.path+': '+c.slice(Math.max(0,i-30),i+90).replace(/\n/g,' '))}if(h.length>=10)break}return h.join('\n')||'keine Treffer'}
+ if(name==='remember'){await remember(String(a.fact||''));return'ok, gemerkt'}
+ if(name==='run_python'){if(!S.api)return'FEHLER: Server aus';if(!confirm('Bumblebee will '+a.path+' ausführen (Rechte von a-Shell). Erlauben?'))return'Nutzer hat abgelehnt';const r=await P('/api/run',{path:a.path,timeout:20});return'['+r.status+'] '+(r.output||r.error||'(keine Ausgabe)')}
+ return'FEHLER: unbekanntes Werkzeug '+name}
+function calls(t){const o=[],re=/<tool_call>\s*([\s\S]*?)\s*(?:<\/tool_call>|$)/g;let m;while((m=re.exec(t))){const s=m[1],i=s.indexOf('{'),j=s.lastIndexOf('}');if(i<0||j<i)continue;try{const x=JSON.parse(s.slice(i,j+1));if(x.name)o.push({name:x.name,args:x.arguments||x.parameters||{}})}catch(e){}}return o}
+let memReady=null;
+function loadMem(){
+ if(memReady)return memReady;
+ memReady=(async()=>{try{
+  let t=await (await fetch('/web/memguard.js',{cache:'no-store'})).text();
+  t=t.replace("import(CDN + 'index.js')","(window.BBIMPORT?window.BBIMPORT('/web/esm/index.js'):import('/web/esm/index.js')).catch(() => import(CDN + 'index.js'))");
+  if(!t.includes('window.BBREADY'))t=t.replace(/\(async \(\) => \{(\s*)let mod;/,(x,w)=>'window.BBREADY = (async () => {'+w+'let mod;');
+  const s=document.createElement('script');s.src=URL.createObjectURL(new Blob([t],{type:'text/javascript'}));
+  await new Promise((ok,no)=>{s.onload=ok;s.onerror=()=>no(new Error('memguard nicht ladbar'));document.head.appendChild(s)});
+  if(window.BBREADY)await window.BBREADY;LOG('RAM-Autopilot aktiv')}catch(e){LOG('RAM-Autopilot aus: '+e.message)}})();
+ return memReady}
+async function loadModel(force){
+ const ms=await models();let m=ms.find(x=>x.n===force)||ms.find(x=>x.n===LS('model','')&&!bad().includes(x.n))||ms.find(x=>x.mb<=S.budget&&!bad().includes(x.n))||ms.find(x=>!bad().includes(x.n))||ms[0];
+ S.model=m.n;bar();
+ if(m.mb>S.budget&&!force){pr('e','Modell '+m.n+' ('+m.mb+' MB) liegt über dem Budget '+S.budget+' MB. Mit /modell '+m.n+' bewusst laden oder /budget erhöhen.');return}
+ try{
+  pr('s','[1/3] wllama laden ...');await loadMem();
+  let es=[];try{es=await J('/api/esm');SET('esm',JSON.stringify(es))}catch(e){try{es=JSON.parse(LS('esm','[]'))}catch(x){es=[]}}
+  if(!es.length)es=['/web/esm/wllama.wasm'];
+  const mod=await BBI('/web/esm/index.js');
+  if(!mod||!mod.Wllama){pr('e','wllama nicht ladbar. Details: HomeLab/.debug.log');return}
+  const w=es.filter(x=>x.endsWith('.wasm')),cfg={default:w.find(x=>/wllama\.wasm$/.test(x))||w[0]},s1=w.find(x=>/single/.test(x)),mu=w.find(x=>/multi/.test(x));if(s1)cfg['single-thread/wllama.wasm']=s1;if(mu)cfg['multi-thread/wllama.wasm']=mu;
+  W=new mod.Wllama(cfg,{allowOffline:true,parallelDownloads:1,suppressNativeLog:true});pr('o','[1/3] wllama ok ('+w.length+' wasm)');
+  pr('s','[2/3] lade '+m.n+' ('+m.mb+' MB, '+m.src+') ...');const line=pr('s','      0%');let last=-1;
+  SET('loading',JSON.stringify({n:m.n,mb:m.mb}));S.load=1;bar();
+  await W.loadModelFromUrl(m.u,{n_ctx:S.ctx,n_batch:S.batch,n_threads:S.thr,progressCallback:({loaded,total})=>{const p=Math.max(1,Math.round(loaded/total*100));S.load=p;line.textContent='      '+p+'%  ('+Math.round(loaded/1048576)+' / '+Math.round(total/1048576)+' MB)';if(p>=last+25){last=p;bar()}}});
+  localStorage.removeItem('bl_loading');SET('crashes',0);SET('model',m.n);S.load=0;S.ready=true;bar();LOG('Modell bereit: '+m.n);
+  pr('o','[3/3] bereit: '+m.n+' · ctx '+S.ctx+' · batch '+S.batch+' · threads '+S.thr);pr('s','Schreib etwas. /hilfe zeigt alle Befehle.')
+ }catch(e){localStorage.removeItem('bl_loading');S.load=0;bar();pr('e','Modellfehler: '+e.message);LOG('Modellfehler: '+(e&&e.stack||e))}}
+async function gen(msgs,on){
+ let text='';abort=new AbortController();let it=null;
+ try{it=await W.createChatCompletion(msgs,{nPredict:512,sampling:{temp:.4,top_k:40,top_p:.9},stream:true,abortSignal:abort.signal})}catch(e){LOG('v2-Aufruf: '+e.message);it=null}
+ if(!it||!it[Symbol.asyncIterator])it=await W.createChatCompletion({messages:msgs,max_tokens:512,temperature:.4,top_p:.9,stream:true,abortSignal:abort.signal});
+ try{for await(const c of it){text=c.currentText!==undefined?c.currentText:text+((c.choices&&c.choices[0]&&c.choices[0].delta&&c.choices[0].delta.content)||'');on(text)}}catch(e){if(!abort.signal.aborted)throw e}
+ return text}
+async function ask(text){
+ if(S.busy)return;if(!S.ready){pr('e',S.load?'Modell lädt noch '+S.load+'% ...':'Noch kein Modell geladen. /laden');return}
+ S.busy=true;$('#go').textContent='■';pr('u',text);hist.push({role:'user',content:text});let log='**Du:** '+text+'\n\n';
+ try{for(let r=0;r<4;r++){
+  const msgs=[{role:'system',content:SYS+'\nGedaechtnis:\n'+(S.mem||'').slice(-800)},...hist.slice(-8)];const e=pr('a','');
+  const full=await gen(msgs,t=>{e.textContent=t;$('#out').scrollTop=1e9});
+  const cs=calls(full);if(!cs.length){show(e,full);log+='**Bumblebee:** '+full+'\n\n';hist.push({role:'assistant',content:full.slice(0,1500)});break}
+  e.textContent=full.replace(/<tool_call>[\s\S]*$/,'').trim()||'(Werkzeug)';hist.push({role:'assistant',content:full.slice(0,1500)});
+  for(const c of cs){pr('t','⚙ '+c.name+' '+JSON.stringify(c.args).slice(0,160));const res=await runTool(c.name,c.args);pr('s',res.slice(0,240)+(res.length>240?' …':''));hist.push({role:'user',content:'<tool_response>\n'+res.slice(0,2000)+'\n</tool_response>'});log+='_Werkzeug '+c.name+'_\n\n'}
+ }}catch(e){pr('e','Fehler: '+e.message);LOG('Chatfehler: '+(e&&e.stack||e))}
+ try{await fs.append('sessions/'+day()+'.md',log)}catch(e){}S.busy=false;$('#go').textContent='⏎'}
+const HELP='Befehle:\n/hilfe  /neu  /clear\n/modelle  /modell <nr|name>  /laden\n/ctx N  /threads N  /batch N  /budget MB  (gilt nach Neuladen)\n/dateien  /cat <pfad>  /rm <pfad>  /suche <text>  /ausfuehren <pfad>\n/mem [text]  Gedächtnis zeigen oder ergänzen   /export  Zip für Hermes\n/server  /diag  /log  /reset  (Cache und Service Worker löschen)';
+const LOGS=[];
+async function cmd(line){
+ const [c,...r]=line.trim().split(/\s+/),a=r.join(' ');
+ if(c==='/hilfe')return pr('s',HELP);
+ if(c==='/clear'){$('#out').textContent='';return}
+ if(c==='/neu'){hist=[];return pr('s','Verlauf geleert.')}
+ if(c==='/modelle'){const ms=await models();ms.forEach((m,i)=>pr(m.n===S.model?'o':'s',(i+1)+'. '+m.n+' · '+m.mb+' MB · '+m.src+(m.note?' · '+m.note:'')+(bad().includes(m.n)?' · GESPERRT':m.mb>S.budget?' · über Budget':'')));return pr('s','Budget '+S.budget+' MB. /modell <nr|name> lädt neu.')}
+ if(c==='/modell'){const ms=await models();const f=ms[+a-1]||ms.find(x=>x.n.includes(a.toLowerCase()));if(!f)return pr('e','Nicht gefunden. /modelle');SET('model',f.n);SET('forced',f.n);pr('s','Seite lädt neu mit '+f.n+' ...');setTimeout(()=>location.reload(),400);return}
+ if(c==='/laden'){if(S.ready)return pr('s','Schon geladen.');localStorage.removeItem('bl_bad');S.auto=true;SET('auto','1');return loadModel()}
+ if(['/ctx','/threads','/batch','/budget'].includes(c)){const k={'/ctx':['ctx','ctx'],'/threads':['thr','thr'],'/batch':['batch','batch'],'/budget':['budget','budget']}[c];if(!+a)return pr('e','Zahl fehlt, z.B. '+c+' 2');S[k[1]]=+a;SET(k[0],+a);bar();return pr('s',c.slice(1)+' = '+a+(c==='/budget'?'':'. Gilt nach Neuladen der Seite.'))}
+ if(c==='/dateien'){const l=await fs.list();return pr('s',l.length?l.map(x=>x.path+'  '+x.size+' B').join('\n'):'(leer)')}
+ if(c==='/cat'){const t=await fs.read(a);return t===null?pr('e','nicht gefunden'):pr('a',t.slice(0,4000))}
+ if(c==='/rm'){await fs.del(a);return pr('s','gelöscht: '+a)}
+ if(c==='/suche')return pr('s',await runTool('search_files',{query:a}));
+ if(c==='/ausfuehren')return pr('s',await runTool('run_python',{path:a}));
+ if(c==='/mem'){if(a){await remember(a);return pr('o','gemerkt')}return pr('s',S.mem||'(leer)')}
+ if(c==='/export'){if(!S.api)return pr('e','Export braucht den Server.');const x=await P('/api/export',{});return pr('o','Export: '+(x.path||x.error)+' ('+Math.round((x.size||0)/1024)+' KB), liegt unter HomeLab/outbox')}
+ if(c==='/server'){await ping();return pr(S.api?'o':'e',S.api?'Server erreichbar.':'Server nicht erreichbar. In a-Shell: python3 bb.py')}
+ if(c==='/log')return pr('s',LOGS.slice(-25).join('\n')||'(leer)');
+ if(c==='/diag'){const s={origin:location.origin,isolated:iso(),webgpu:!!navigator.gpu,modell:S.model,bereit:S.ready,budget:S.budget,ctx:S.ctx,batch:S.batch,threads:S.thr,gesperrt:bad(),ram:window.BBMEM?window.BBMEM.estimate():null};if(S.api){try{s.server=await J('/api/diag')}catch(e){}}return pr('s',JSON.stringify(s,null,1))}
+ if(c==='/reset'){for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k);['bl_bad','bl_crashes','bl_loading','bl_forced'].forEach(k=>localStorage.removeItem(k));pr('s','Cache gelöscht. Seite lädt neu ...');return setTimeout(()=>location.reload(),500)}
+ pr('e','Unbekannter Befehl. /hilfe')}
+function submit(t){t=t.trim();if(!t)return;if(t[0]==='/'){pr('u',t);cmd(t).catch(e=>pr('e','Fehler: '+e.message))}else ask(t)}
+$('#f').onsubmit=e=>{e.preventDefault();if(S.busy){abort&&abort.abort();return}const t=$('#in').value;$('#in').value='';$('#in').style.height='auto';submit(t)};
+$('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#f').requestSubmit()}});
+$('#in').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,150)+'px'});
+document.querySelectorAll('#keys button').forEach(b=>b.onclick=()=>submit(b.dataset.c));
+window.addEventListener('error',e=>LOG('JS-Fehler: '+e.message));
+window.addEventListener('unhandledrejection',e=>LOG('Promise-Fehler: '+(e.reason&&e.reason.message||e.reason)));
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(()=>LOG('SW aktiv')).catch(e=>LOG('SW: '+e.message));
+(async()=>{bar();pr('a','BUMBLEBEE lokal · Programmieren und Deutsch, offline auf dem iPhone');LOG('Start | '+location.origin+' | iso='+iso()+' | gpu='+!!navigator.gpu);
+ if(S.crash)pr('e',S.crash);await ping();const c=await fs.read('MEMORY.md');if(c!==null)S.mem=c;bar();
+ pr('s','Server '+(S.api?'verbunden':'aus (Chat läuft trotzdem)')+' · Budget '+S.budget+' MB · Threads '+S.thr+' · /hilfe');
+ const forced=LS('forced','');if(forced){localStorage.removeItem('bl_forced');S.budget=Math.max(S.budget,99999);loadModel(forced)}else if(S.auto)loadModel();else pr('s','Autoload aus. /laden zum Starten.');
+ setInterval(ping,6000)})();
+</script></body></html>
